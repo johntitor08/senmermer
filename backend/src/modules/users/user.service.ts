@@ -3,6 +3,7 @@ import { AppError } from "../../shared/errors/AppError";
 import { ErrorCodes } from "../../shared/errors/errorCodes";
 import { hashPassword } from "../../shared/security/password";
 import { SYSTEM_ROLE_PLATFORM_ADMIN } from "../rbac/permission.types";
+import { assertCanAssignRoles, isProtectedSystemAccount } from "../rbac/protection";
 import * as auditService from "../audit/audit.service";
 import { CurrentUser } from "../auth/auth.types";
 import * as userRepository from "./user.repository";
@@ -15,8 +16,6 @@ import {
 } from "./user.schemas";
 import { UserListFilters, UserListItem } from "./user.types";
 
-const PROTECTED_ADMIN_USERNAME = "admin";
-
 async function resolveRoleIds(
   roleCodes: string[],
   actor: CurrentUser
@@ -27,16 +26,7 @@ async function resolveRoleIds(
   if (missing.length > 0) {
     throw AppError.validation("Geçersiz rol kodları.", { missing });
   }
-  // PlatformYoneticisi yalnız PlatformYoneticisi rolüne sahip admin tarafından atanabilir.
-  if (
-    roleCodes.includes(SYSTEM_ROLE_PLATFORM_ADMIN) &&
-    !actor.roles.includes(SYSTEM_ROLE_PLATFORM_ADMIN)
-  ) {
-    throw AppError.forbidden(
-      ErrorCodes.PERMISSION_DENIED,
-      "PlatformYoneticisi rolünü yalnız platform yöneticisi atayabilir."
-    );
-  }
+  assertCanAssignRoles(roleCodes, actor.roles);
   return roles.map((r) => r.role_id);
 }
 
@@ -107,8 +97,8 @@ export async function update(
   const existing = await getById(userId);
 
   if (input.username !== undefined && input.username !== existing.username) {
-    // Admin sistem hesabının username'i normal UI üzerinden değiştirilemez.
-    if (existing.username === PROTECTED_ADMIN_USERNAME) {
+    // Sistem hesabının username'i normal UI üzerinden değiştirilemez.
+    if (isProtectedSystemAccount(existing.username)) {
       throw AppError.forbidden(
         ErrorCodes.USER_SYSTEM_ACCOUNT_PROTECTED,
         "Admin kullanıcısının kullanıcı adı değiştirilemez."
@@ -162,7 +152,7 @@ export async function updateStatus(
 ): Promise<UserListItem> {
   const existing = await getById(userId);
 
-  if (existing.username === PROTECTED_ADMIN_USERNAME && input.status === "inactive") {
+  if (isProtectedSystemAccount(existing.username) && input.status === "inactive") {
     throw AppError.forbidden(
       ErrorCodes.USER_SYSTEM_ACCOUNT_PROTECTED,
       "Admin kullanıcısı pasifleştirilemez."
@@ -205,9 +195,9 @@ export async function updateRoles(
 ): Promise<UserListItem> {
   const existing = await getById(userId);
 
-  // Admin sistem hesabından PlatformYoneticisi rolü düşürülemez.
+  // Sistem hesabından PlatformYoneticisi rolü düşürülemez.
   if (
-    existing.username === PROTECTED_ADMIN_USERNAME &&
+    isProtectedSystemAccount(existing.username) &&
     !input.roleCodes.includes(SYSTEM_ROLE_PLATFORM_ADMIN)
   ) {
     throw AppError.forbidden(

@@ -1,5 +1,7 @@
 import { getPool, sql } from "../../config/database";
+import { offsetOf } from "../../shared/utils/pagination";
 import { recordsetAt } from "../../shared/utils/recordsets";
+import { withTransaction } from "../../shared/utils/transactions";
 import { RoleItem } from "./role.types";
 
 interface RoleRow {
@@ -64,7 +66,7 @@ export async function listRoles(filters: {
   }
 
   const where = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
-  request.input("offset", sql.Int, (filters.page - 1) * filters.pageSize);
+  request.input("offset", sql.Int, offsetOf(filters.page, filters.pageSize));
   request.input("pageSize", sql.Int, filters.pageSize);
 
   const result = await request.query(`
@@ -117,16 +119,32 @@ export async function getPermissionIdsByCodes(
   return result.recordset as Array<{ permission_id: string; code: string }>;
 }
 
+async function insertRolePermissions(
+  transaction: sql.Transaction,
+  roleId: string,
+  permissionIds: string[]
+): Promise<void> {
+  if (permissionIds.length === 0) return;
+  const request = transaction.request().input("roleId", sql.UniqueIdentifier, roleId);
+  const values = permissionIds
+    .map((permissionId, i) => {
+      request.input(`perm${i}`, sql.UniqueIdentifier, permissionId);
+      return `(@roleId, @perm${i}, SYSUTCDATETIME())`;
+    })
+    .join(", ");
+  await request.query(`
+    INSERT INTO dbo.role_permissions (role_id, permission_id, created_at)
+    VALUES ${values}
+  `);
+}
+
 export async function createRole(entry: {
   code: string;
   name: string;
   description: string | null;
   permissionIds: string[];
 }): Promise<string> {
-  const pool = await getPool();
-  const transaction = new sql.Transaction(pool);
-  await transaction.begin();
-  try {
+  return withTransaction(async (transaction) => {
     const insertResult = await transaction
       .request()
       .input("code", sql.NVarChar(100), entry.code)
@@ -139,23 +157,9 @@ export async function createRole(entry: {
       `);
     const roleId = (insertResult.recordset[0] as { role_id: string }).role_id;
 
-    for (const permissionId of entry.permissionIds) {
-      await transaction
-        .request()
-        .input("roleId", sql.UniqueIdentifier, roleId)
-        .input("permissionId", sql.UniqueIdentifier, permissionId)
-        .query(`
-          INSERT INTO dbo.role_permissions (role_id, permission_id, created_at)
-          VALUES (@roleId, @permissionId, SYSUTCDATETIME())
-        `);
-    }
-
-    await transaction.commit();
+    await insertRolePermissions(transaction, roleId, entry.permissionIds);
     return roleId;
-  } catch (err) {
-    await transaction.rollback();
-    throw err;
-  }
+  });
 }
 
 export async function updateRole(entry: {
@@ -188,31 +192,14 @@ export async function replaceRolePermissions(entry: {
   roleId: string;
   permissionIds: string[];
 }): Promise<void> {
-  const pool = await getPool();
-  const transaction = new sql.Transaction(pool);
-  await transaction.begin();
-  try {
+  await withTransaction(async (transaction) => {
     await transaction
       .request()
       .input("roleId", sql.UniqueIdentifier, entry.roleId)
       .query("DELETE FROM dbo.role_permissions WHERE role_id = @roleId");
 
-    for (const permissionId of entry.permissionIds) {
-      await transaction
-        .request()
-        .input("roleId", sql.UniqueIdentifier, entry.roleId)
-        .input("permissionId", sql.UniqueIdentifier, permissionId)
-        .query(`
-          INSERT INTO dbo.role_permissions (role_id, permission_id, created_at)
-          VALUES (@roleId, @permissionId, SYSUTCDATETIME())
-        `);
-    }
-
-    await transaction.commit();
-  } catch (err) {
-    await transaction.rollback();
-    throw err;
-  }
+    await insertRolePermissions(transaction, entry.roleId, entry.permissionIds);
+  });
 }
 
 export async function deactivateRole(id: string): Promise<void> {

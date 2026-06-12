@@ -1,5 +1,7 @@
 import { getPool, sql } from "../../config/database";
+import { offsetOf } from "../../shared/utils/pagination";
 import { recordsetAt } from "../../shared/utils/recordsets";
+import { withTransaction } from "../../shared/utils/transactions";
 import { NotificationItem } from "./notification.types";
 
 interface NotificationRow {
@@ -71,7 +73,7 @@ export async function listForUser(filters: {
   const request = pool
     .request()
     .input("userId", sql.UniqueIdentifier, filters.userId)
-    .input("offset", sql.Int, (filters.page - 1) * filters.pageSize)
+    .input("offset", sql.Int, offsetOf(filters.page, filters.pageSize))
     .input("pageSize", sql.Int, filters.pageSize);
 
   const unreadCondition = `
@@ -132,10 +134,7 @@ export async function createNotification(entry: {
   relatedEntityType: string | null;
   relatedEntityId: string | null;
 }): Promise<string> {
-  const pool = await getPool();
-  const transaction = new sql.Transaction(pool);
-  await transaction.begin();
-  try {
+  return withTransaction(async (transaction) => {
     const insertResult = await transaction
       .request()
       .input("recipientUserId", sql.UniqueIdentifier, entry.recipientUserId)
@@ -154,23 +153,24 @@ export async function createNotification(entry: {
     const notificationId = (insertResult.recordset[0] as { notification_id: string })
       .notification_id;
 
-    for (const roleId of entry.targetRoleIds) {
-      await transaction
+    if (entry.targetRoleIds.length > 0) {
+      const targetRequest = transaction
         .request()
-        .input("notificationId", sql.UniqueIdentifier, notificationId)
-        .input("roleId", sql.UniqueIdentifier, roleId)
-        .query(`
-          INSERT INTO dbo.notification_role_targets (notification_id, role_id, created_at)
-          VALUES (@notificationId, @roleId, SYSUTCDATETIME())
-        `);
+        .input("notificationId", sql.UniqueIdentifier, notificationId);
+      const values = entry.targetRoleIds
+        .map((roleId, i) => {
+          targetRequest.input(`role${i}`, sql.UniqueIdentifier, roleId);
+          return `(@notificationId, @role${i}, SYSUTCDATETIME())`;
+        })
+        .join(", ");
+      await targetRequest.query(`
+        INSERT INTO dbo.notification_role_targets (notification_id, role_id, created_at)
+        VALUES ${values}
+      `);
     }
 
-    await transaction.commit();
     return notificationId;
-  } catch (err) {
-    await transaction.rollback();
-    throw err;
-  }
+  });
 }
 
 export async function setReadState(

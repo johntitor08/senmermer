@@ -1,6 +1,7 @@
 import { NextFunction, Request, Response } from "express";
 import { AppError } from "../../shared/errors/AppError";
 import { ErrorCodes } from "../../shared/errors/errorCodes";
+import { logger } from "../../shared/logger/logger";
 import { verifyAccessToken } from "../../shared/security/token";
 import { expandPermissions } from "../rbac/permission.aliases";
 import * as authRepository from "./auth.repository";
@@ -62,8 +63,13 @@ export async function authenticate(
       permissions: expandPermissions(rawPermissions),
     };
 
-    // last_seen_at kontrollü güncellenir; hatası isteği bozmaz.
-    authRepository.touchSession(session.session_id).catch(() => undefined);
+    // last_seen_at kontrollü güncellenir; hatası isteği bozmaz ama loglanır.
+    authRepository.touchSession(session.session_id).catch((err: unknown) => {
+      logger.warn(
+        { err, sessionId: session.session_id },
+        "touchSession başarısız; last_seen_at güncellenemedi"
+      );
+    });
 
     next();
   } catch (err) {

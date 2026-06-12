@@ -145,6 +145,10 @@ async function main(): Promise<void> {
     if (generatedPassword && !existing) {
       // Üretilen parola yalnız ekrana yazılır, hiçbir log dosyasına/DB'ye yazılmaz.
       log(`Üretilen admin parolası (güvenli bir yere kaydedin): ${password}`);
+      log("UYARI: Bu parola terminal geçmişinde/CI loglarında kalabilir. İlk girişten sonra mutlaka değiştirin.");
+    }
+    if (!cliArg("username") && !process.env.ADMIN_USERNAME) {
+      log("UYARI: Varsayılan 'admin' kullanıcı adı kullanıldı. Hedefli saldırılara karşı özel bir kullanıcı adı tercih edin.");
     }
     log(`Veritabanı: ${env.SQL_DATABASE}`);
     log("Tamamlandı.");

@@ -3,7 +3,7 @@ import { AppError } from "../../shared/errors/AppError";
 import { ErrorCodes } from "../../shared/errors/errorCodes";
 import { PERMISSION_ALIASES } from "../rbac/permission.aliases";
 import { ALL_PERMISSION_CODES } from "../rbac/permission.catalog";
-import { SYSTEM_ROLE_PLATFORM_ADMIN } from "../rbac/permission.types";
+import { isProtectedSystemRole } from "../rbac/protection";
 import * as auditService from "../audit/audit.service";
 import * as roleRepository from "./role.repository";
 import {
@@ -116,7 +116,7 @@ export async function updatePermissions(
   const existing = await getById(id);
 
   // PlatformYoneticisi rolünün permissionları normal API üzerinden değiştirilemez.
-  if (existing.code === SYSTEM_ROLE_PLATFORM_ADMIN) {
+  if (isProtectedSystemRole(existing.code)) {
     throw AppError.forbidden(
       ErrorCodes.ROLE_SYSTEM_ROLE_PROTECTED,
       "Platform yöneticisi rolünün yetkileri değiştirilemez."

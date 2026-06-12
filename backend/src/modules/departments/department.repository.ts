@@ -1,4 +1,5 @@
 import { getPool, sql } from "../../config/database";
+import { offsetOf } from "../../shared/utils/pagination";
 import { recordsetAt } from "../../shared/utils/recordsets";
 import { DepartmentItem } from "./department.types";
 
@@ -59,7 +60,7 @@ export async function listDepartments(filters: {
   }
 
   const where = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
-  request.input("offset", sql.Int, (filters.page - 1) * filters.pageSize);
+  request.input("offset", sql.Int, offsetOf(filters.page, filters.pageSize));
   request.input("pageSize", sql.Int, filters.pageSize);
 
   const result = await request.query(`

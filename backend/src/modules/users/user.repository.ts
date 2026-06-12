@@ -1,5 +1,7 @@
 import { getPool, sql } from "../../config/database";
+import { offsetOf } from "../../shared/utils/pagination";
 import { recordsetAt } from "../../shared/utils/recordsets";
+import { withTransaction } from "../../shared/utils/transactions";
 import { UserListFilters, UserListItem } from "./user.types";
 
 interface UserRow {
@@ -92,7 +94,7 @@ export async function listUsers(
   }
 
   const where = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
-  request.input("offset", sql.Int, (filters.page - 1) * filters.pageSize);
+  request.input("offset", sql.Int, offsetOf(filters.page, filters.pageSize));
   request.input("pageSize", sql.Int, filters.pageSize);
 
   const result = await request.query(`
@@ -172,10 +174,7 @@ export async function createUser(entry: {
   roleIds: string[];
   actorUserId: string;
 }): Promise<string> {
-  const pool = await getPool();
-  const transaction = new sql.Transaction(pool);
-  await transaction.begin();
-  try {
+  return withTransaction(async (transaction) => {
     const insertResult = await transaction
       .request()
       .input("username", sql.NVarChar(60), entry.username)
@@ -193,24 +192,32 @@ export async function createUser(entry: {
       `);
     const userId = (insertResult.recordset[0] as { user_id: string }).user_id;
 
-    for (const roleId of entry.roleIds) {
-      await transaction
-        .request()
-        .input("userId", sql.UniqueIdentifier, userId)
-        .input("roleId", sql.UniqueIdentifier, roleId)
-        .input("assignedBy", sql.UniqueIdentifier, entry.actorUserId)
-        .query(`
-          INSERT INTO dbo.user_roles (user_id, role_id, assigned_by, assigned_at)
-          VALUES (@userId, @roleId, @assignedBy, SYSUTCDATETIME())
-        `);
-    }
-
-    await transaction.commit();
+    await insertUserRoles(transaction, userId, entry.roleIds, entry.actorUserId);
     return userId;
-  } catch (err) {
-    await transaction.rollback();
-    throw err;
-  }
+  });
+}
+
+async function insertUserRoles(
+  transaction: sql.Transaction,
+  userId: string,
+  roleIds: string[],
+  assignedBy: string
+): Promise<void> {
+  if (roleIds.length === 0) return;
+  const request = transaction
+    .request()
+    .input("userId", sql.UniqueIdentifier, userId)
+    .input("assignedBy", sql.UniqueIdentifier, assignedBy);
+  const values = roleIds
+    .map((roleId, i) => {
+      request.input(`role${i}`, sql.UniqueIdentifier, roleId);
+      return `(@userId, @role${i}, @assignedBy, SYSUTCDATETIME())`;
+    })
+    .join(", ");
+  await request.query(`
+    INSERT INTO dbo.user_roles (user_id, role_id, assigned_by, assigned_at)
+    VALUES ${values}
+  `);
 }
 
 export async function updateUser(entry: {
@@ -296,32 +303,14 @@ export async function replaceUserRoles(entry: {
   roleIds: string[];
   actorUserId: string;
 }): Promise<void> {
-  const pool = await getPool();
-  const transaction = new sql.Transaction(pool);
-  await transaction.begin();
-  try {
+  await withTransaction(async (transaction) => {
     await transaction
       .request()
       .input("userId", sql.UniqueIdentifier, entry.userId)
       .query("DELETE FROM dbo.user_roles WHERE user_id = @userId");
 
-    for (const roleId of entry.roleIds) {
-      await transaction
-        .request()
-        .input("userId", sql.UniqueIdentifier, entry.userId)
-        .input("roleId", sql.UniqueIdentifier, roleId)
-        .input("assignedBy", sql.UniqueIdentifier, entry.actorUserId)
-        .query(`
-          INSERT INTO dbo.user_roles (user_id, role_id, assigned_by, assigned_at)
-          VALUES (@userId, @roleId, @assignedBy, SYSUTCDATETIME())
-        `);
-    }
-
-    await transaction.commit();
-  } catch (err) {
-    await transaction.rollback();
-    throw err;
-  }
+    await insertUserRoles(transaction, entry.userId, entry.roleIds, entry.actorUserId);
+  });
 }
 
 export async function setUserPassword(entry: {
