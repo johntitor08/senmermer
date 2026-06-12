@@ -25,6 +25,8 @@ import { useAuth } from "../../shared/auth/AuthProvider";
 import { LoadingState } from "../../shared/ui/LoadingState";
 import { EmptyState } from "../../shared/ui/EmptyState";
 import { PermissionGuard } from "../../shared/ui/PermissionGuard";
+import { DataTableScroll } from "../../shared/ui/DataTableScroll";
+import { formatDateTime } from "../../shared/utils/date";
 
 type ListResponse =
   | { mode: "user"; applications: ApplicationDashboardDto[] }
@@ -116,7 +118,7 @@ export function DashboardPage() {
           <SimpleGrid cols={{ base: 2, sm: 3, lg: 5 }}>
             <MetricCard label="Aktif kullanıcı" value={metrics.activeUsers} />
             <MetricCard label="Aktif uygulama" value={metrics.activeApplications} />
-            <MetricCard label="Aktif session" value={metrics.activeSessions} />
+            <MetricCard label="Aktif oturum" value={metrics.activeSessions} />
             <MetricCard label="Kilitli kullanıcı" value={metrics.lockedUsers} color="orange" />
             <MetricCard
               label="Kritik bildirim"
@@ -176,32 +178,34 @@ export function DashboardPage() {
         {metrics && metrics.recentLogins.length > 0 ? (
           <Paper withBorder p="md" radius="md">
             <Title order={5} mb="sm">
-              Son login aktiviteleri
+              Son giriş aktiviteleri
             </Title>
-            <Table striped highlightOnHover>
-              <Table.Thead>
-                <Table.Tr>
-                  <Table.Th>Kullanıcı</Table.Th>
-                  <Table.Th>Sonuç</Table.Th>
-                  <Table.Th>IP</Table.Th>
-                  <Table.Th>Tarih</Table.Th>
-                </Table.Tr>
-              </Table.Thead>
-              <Table.Tbody>
-                {metrics.recentLogins.map((login, index) => (
-                  <Table.Tr key={index}>
-                    <Table.Td>{login.username}</Table.Td>
-                    <Table.Td>
-                      <Badge color={login.outcome === "success" ? "green" : "red"} size="sm">
-                        {login.outcome === "success" ? "Başarılı" : "Başarısız"}
-                      </Badge>
-                    </Table.Td>
-                    <Table.Td>{login.ipAddress ?? "-"}</Table.Td>
-                    <Table.Td>{new Date(login.createdAt).toLocaleString("tr-TR")}</Table.Td>
+            <DataTableScroll minWidth={720}>
+              <Table striped highlightOnHover>
+                <Table.Thead>
+                  <Table.Tr>
+                    <Table.Th>Kullanıcı</Table.Th>
+                    <Table.Th>Sonuç</Table.Th>
+                    <Table.Th>IP</Table.Th>
+                    <Table.Th>Tarih</Table.Th>
                   </Table.Tr>
-                ))}
-              </Table.Tbody>
-            </Table>
+                </Table.Thead>
+                <Table.Tbody>
+                  {metrics.recentLogins.map((login, index) => (
+                    <Table.Tr key={index}>
+                      <Table.Td>{login.username}</Table.Td>
+                      <Table.Td>
+                        <Badge color={login.outcome === "success" ? "green" : "red"} size="sm">
+                          {login.outcome === "success" ? "Başarılı" : "Başarısız"}
+                        </Badge>
+                      </Table.Td>
+                      <Table.Td>{login.ipAddress ?? "-"}</Table.Td>
+                      <Table.Td>{formatDateTime(login.createdAt)}</Table.Td>
+                    </Table.Tr>
+                  ))}
+                </Table.Tbody>
+              </Table>
+            </DataTableScroll>
           </Paper>
         ) : null}
       </PermissionGuard>

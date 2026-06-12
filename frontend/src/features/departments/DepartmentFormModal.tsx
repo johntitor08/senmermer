@@ -89,6 +89,13 @@ export function DepartmentFormModal({
     }
   };
 
+  const hasChanges =
+    !isEdit ||
+    name.trim() !== (department?.name ?? "") ||
+    code.trim() !== (department?.code ?? "") ||
+    parentId !== (department?.parentDepartmentId ?? null) ||
+    isActive !== (department?.isActive ?? true);
+
   return (
     <Modal
       opened={opened}
@@ -137,7 +144,7 @@ export function DepartmentFormModal({
             <Button variant="default" onClick={onClose} disabled={submitting}>
               Vazgeç
             </Button>
-            <Button type="submit" loading={submitting}>
+            <Button type="submit" loading={submitting} disabled={isEdit && !hasChanges}>
               {isEdit ? "Güncelle" : "Oluştur"}
             </Button>
           </Group>

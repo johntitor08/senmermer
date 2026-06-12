@@ -103,6 +103,21 @@ export async function listSessions(filters: {
   return { items: rows.map(mapRow), total: totalRow[0]?.total ?? 0 };
 }
 
+export async function deleteEndedSessions(userId?: string): Promise<void> {
+  const pool = await getPool();
+  const request = pool.request();
+  const userFilter = userId ? "AND user_id = @userId" : "";
+  if (userId) {
+    request.input("userId", sql.UniqueIdentifier, userId);
+  }
+
+  await request.query(`
+    DELETE FROM dbo.user_sessions
+    WHERE (revoked_at IS NOT NULL OR expires_at <= SYSUTCDATETIME())
+      ${userFilter}
+  `);
+}
+
 export async function getSessionWithUser(sessionId: string): Promise<SessionItem | null> {
   const pool = await getPool();
   const result = await pool

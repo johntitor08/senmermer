@@ -67,7 +67,7 @@ export function ApplicationFormModal({
     if (!isEdit && !hasPermission("applications.create")) return;
 
     if (!isEdit && !APP_KEY_REGEX.test(appKey)) {
-      setError("App key küçük harfle başlamalı; küçük harf, rakam ve alt çizgi içermelidir.");
+      setError("Uygulama anahtarı küçük harfle başlamalı; küçük harf, rakam ve alt çizgi içermelidir.");
       return;
     }
     if (!name.trim()) {
@@ -75,7 +75,7 @@ export function ApplicationFormModal({
       return;
     }
     if (!isValidUrl(launchUrl)) {
-      setError("Launch URL geçerli bir http/https adresi olmalıdır.");
+      setError("Açılış URL'si geçerli bir http/https adresi olmalıdır.");
       return;
     }
     if (iconUrl && !isValidUrl(iconUrl)) {
@@ -114,6 +114,14 @@ export function ApplicationFormModal({
     }
   };
 
+  const hasChanges =
+    !isEdit ||
+    name.trim() !== (application?.name ?? "") ||
+    (description.trim() || null) !== (application?.description ?? null) ||
+    (iconUrl.trim() || null) !== (application?.iconUrl ?? null) ||
+    launchUrl.trim() !== (application?.launchUrl ?? "") ||
+    isActive !== (application?.isActive ?? true);
+
   return (
     <Modal
       opened={opened}
@@ -129,7 +137,7 @@ export function ApplicationFormModal({
             </Alert>
           ) : null}
           <TextInput
-            label="App key"
+            label="Uygulama anahtarı"
             description="Entegrasyonlarda kullanılan sabit teknik anahtar (örn: filo_yonetimi)"
             value={appKey}
             onChange={(e) => setAppKey(e.currentTarget.value)}
@@ -155,7 +163,7 @@ export function ApplicationFormModal({
             onChange={(e) => setIconUrl(e.currentTarget.value)}
           />
           <TextInput
-            label="Launch URL"
+            label="Açılış URL'si"
             value={launchUrl}
             onChange={(e) => setLaunchUrl(e.currentTarget.value)}
             required
@@ -169,7 +177,7 @@ export function ApplicationFormModal({
             <Button variant="default" onClick={onClose} disabled={submitting}>
               Vazgeç
             </Button>
-            <Button type="submit" loading={submitting}>
+            <Button type="submit" loading={submitting} disabled={isEdit && !hasChanges}>
               {isEdit ? "Güncelle" : "Oluştur"}
             </Button>
           </Group>

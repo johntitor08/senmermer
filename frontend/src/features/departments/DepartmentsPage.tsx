@@ -21,6 +21,10 @@ import { LoadingState } from "../../shared/ui/LoadingState";
 import { EmptyState } from "../../shared/ui/EmptyState";
 import { PermissionGuard } from "../../shared/ui/PermissionGuard";
 import { ConfirmDialog } from "../../shared/ui/ConfirmDialog";
+import {
+  DATA_TABLE_ACTIONS_CELL_CLASS,
+  DataTableScroll,
+} from "../../shared/ui/DataTableScroll";
 import { DepartmentFormModal } from "./DepartmentFormModal";
 
 const PAGE_SIZE = 20;
@@ -76,7 +80,7 @@ export function DepartmentsPage() {
     setDeleteBusy(true);
     try {
       await api.delete(`/departments/${deleteTarget.id}`);
-      notifications.show({ color: "green", message: "Departman pasifleştirildi." });
+      notifications.show({ color: "green", message: "Departman silindi." });
       setDeleteTarget(null);
       await loadDepartments();
     } catch (err) {
@@ -106,17 +110,15 @@ export function DepartmentsPage() {
         </PermissionGuard>
       </Group>
 
-      <Paper withBorder p="md" radius="md">
-        <TextInput
-          placeholder="Ara (ad veya kod)"
-          leftSection={<IconSearch size={16} />}
-          value={search}
-          onChange={(e) => {
-            setSearch(e.currentTarget.value);
-            setPage(1);
-          }}
-        />
-      </Paper>
+      <TextInput
+        placeholder="Ara (ad veya kod)"
+        leftSection={<IconSearch size={16} />}
+        value={search}
+        onChange={(e) => {
+          setSearch(e.currentTarget.value);
+          setPage(1);
+        }}
+      />
 
       {loading ? (
         <LoadingState />
@@ -124,7 +126,7 @@ export function DepartmentsPage() {
         <EmptyState title="Departman bulunamadı" />
       ) : (
         <Paper withBorder radius="md">
-          <Table.ScrollContainer minWidth={700}>
+          <DataTableScroll minWidth={960}>
             <Table striped highlightOnHover>
               <Table.Thead>
                 <Table.Tr>
@@ -133,7 +135,7 @@ export function DepartmentsPage() {
                   <Table.Th>Üst Departman</Table.Th>
                   <Table.Th>Kullanıcı</Table.Th>
                   <Table.Th>Durum</Table.Th>
-                  <Table.Th>İşlemler</Table.Th>
+                  <Table.Th className={DATA_TABLE_ACTIONS_CELL_CLASS}>İşlemler</Table.Th>
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
@@ -152,7 +154,7 @@ export function DepartmentsPage() {
                         {department.isActive ? "Aktif" : "Pasif"}
                       </Badge>
                     </Table.Td>
-                    <Table.Td>
+                    <Table.Td className={DATA_TABLE_ACTIONS_CELL_CLASS}>
                       <Group gap={4} wrap="nowrap">
                         <PermissionGuard permission="departments.update">
                           <Tooltip label="Düzenle">
@@ -168,17 +170,15 @@ export function DepartmentsPage() {
                           </Tooltip>
                         </PermissionGuard>
                         <PermissionGuard permission="departments.delete">
-                          {department.isActive ? (
-                            <Tooltip label="Pasifleştir">
-                              <ActionIcon
-                                variant="subtle"
-                                color="red"
-                                onClick={() => setDeleteTarget(department)}
-                              >
-                                <IconTrash size={16} />
-                              </ActionIcon>
-                            </Tooltip>
-                          ) : null}
+                          <Tooltip label="Sil">
+                            <ActionIcon
+                              variant="subtle"
+                              color="red"
+                              onClick={() => setDeleteTarget(department)}
+                            >
+                              <IconTrash size={16} />
+                            </ActionIcon>
+                          </Tooltip>
                         </PermissionGuard>
                       </Group>
                     </Table.Td>
@@ -186,7 +186,7 @@ export function DepartmentsPage() {
                 ))}
               </Table.Tbody>
             </Table>
-          </Table.ScrollContainer>
+          </DataTableScroll>
         </Paper>
       )}
 
@@ -209,9 +209,9 @@ export function DepartmentsPage() {
 
       <ConfirmDialog
         opened={deleteTarget != null}
-        title="Departmanı pasifleştir"
-        message={`${deleteTarget?.name ?? ""} pasifleştirilecek. Devam edilsin mi?`}
-        confirmLabel="Pasifleştir"
+        title="Departmanı sil"
+        message={`${deleteTarget?.name ?? ""} kalıcı olarak silinecek. Devam edilsin mi?`}
+        confirmLabel="Sil"
         loading={deleteBusy}
         onConfirm={() => void handleDelete()}
         onCancel={() => setDeleteTarget(null)}

@@ -3,6 +3,7 @@ import {
   ActionIcon,
   Avatar,
   Badge,
+  Box,
   Group,
   Indicator,
   Menu,
@@ -10,7 +11,6 @@ import {
   ScrollArea,
   Stack,
   Text,
-  Title,
   UnstyledButton,
 } from "@mantine/core";
 import { IconBell, IconChecks, IconLogout, IconUser } from "@tabler/icons-react";
@@ -61,11 +61,10 @@ export function Header() {
   };
 
   return (
-    <Group justify="space-between" h="100%" px="md">
-      <Title order={4}>Sen Mermer Platform</Title>
-      <Group gap="sm">
+    <Group justify="flex-end" h="100%" px="md" wrap="nowrap" className="app-header">
+      <Group gap="xs" wrap="nowrap" className="app-header-actions">
         <Popover
-          width={340}
+          width="min(340px, calc(100vw - 24px))"
           position="bottom-end"
           shadow="md"
           opened={popoverOpened}
@@ -140,14 +139,14 @@ export function Header() {
                 <Avatar radius="xl" size="sm" color="blue">
                   {user?.displayName?.slice(0, 1).toUpperCase()}
                 </Avatar>
-                <div>
+                <Box className="app-header-user-copy">
                   <Text size="sm" fw={500}>
                     {user?.displayName}
                   </Text>
                   <Text size="xs" c="dimmed">
                     {user?.department?.name ?? user?.username}
                   </Text>
-                </div>
+                </Box>
               </Group>
             </UnstyledButton>
           </Menu.Target>

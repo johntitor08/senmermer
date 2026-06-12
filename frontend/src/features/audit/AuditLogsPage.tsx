@@ -19,6 +19,8 @@ import { api, ApiRequestError } from "../../shared/api/client";
 import { AuditLogDto } from "../../shared/api/api.types";
 import { LoadingState } from "../../shared/ui/LoadingState";
 import { EmptyState } from "../../shared/ui/EmptyState";
+import { DataTableScroll } from "../../shared/ui/DataTableScroll";
+import { formatDateTime } from "../../shared/utils/date";
 
 const PAGE_SIZE = 25;
 
@@ -51,7 +53,7 @@ export function AuditLogsPage() {
     } catch (err) {
       notifications.show({
         color: "red",
-        message: err instanceof ApiRequestError ? err.message : "Audit logları yüklenemedi.",
+        message: err instanceof ApiRequestError ? err.message : "Denetim kayıtları yüklenemedi.",
       });
     } finally {
       setLoading(false);
@@ -73,73 +75,67 @@ export function AuditLogsPage() {
 
   return (
     <Stack>
-      <Title order={2}>Audit Logları</Title>
+      <Title order={2}>Denetim Kayıtları</Title>
 
-      <Paper withBorder p="md" radius="md">
-        <Group>
-          <TextInput
-            placeholder="Action ara"
-            leftSection={<IconSearch size={16} />}
-            value={actionFilter}
-            onChange={(e) => {
-              setActionFilter(e.currentTarget.value);
-              setPage(1);
-            }}
-            style={{ flex: 1, minWidth: 160 }}
-          />
-          <TextInput
-            placeholder="Entity type (örn: user)"
-            value={entityTypeFilter}
-            onChange={(e) => {
-              setEntityTypeFilter(e.currentTarget.value);
-              setPage(1);
-            }}
-          />
-          <Select
-            placeholder="Sonuç"
-            clearable
-            data={[
-              { value: "success", label: "Başarılı" },
-              { value: "failure", label: "Başarısız" },
-              { value: "denied", label: "Reddedildi" },
-            ]}
-            value={outcomeFilter}
-            onChange={(v) => {
-              setOutcomeFilter(v);
-              setPage(1);
-            }}
-          />
-        </Group>
-      </Paper>
+      <Group>
+        <TextInput
+          placeholder="Aksiyon ara"
+          leftSection={<IconSearch size={16} />}
+          value={actionFilter}
+          onChange={(e) => {
+            setActionFilter(e.currentTarget.value);
+            setPage(1);
+          }}
+          style={{ flex: 1, minWidth: 160 }}
+        />
+        <TextInput
+          placeholder="Varlık tipi (örn: kullanıcı)"
+          value={entityTypeFilter}
+          onChange={(e) => {
+            setEntityTypeFilter(e.currentTarget.value);
+            setPage(1);
+          }}
+        />
+        <Select
+          placeholder="Sonuç"
+          clearable
+          data={[
+            { value: "success", label: "Başarılı" },
+            { value: "failure", label: "Başarısız" },
+            { value: "denied", label: "Reddedildi" },
+          ]}
+          value={outcomeFilter}
+          onChange={(v) => {
+            setOutcomeFilter(v);
+            setPage(1);
+          }}
+        />
+      </Group>
 
       {loading ? (
         <LoadingState />
       ) : logs.length === 0 ? (
-        <EmptyState title="Audit kaydı bulunamadı" />
+        <EmptyState title="Denetim kaydı bulunamadı" />
       ) : (
         <Paper withBorder radius="md">
-          <Table.ScrollContainer minWidth={900}>
+          <DataTableScroll minWidth={960}>
             <Table striped highlightOnHover>
               <Table.Thead>
                 <Table.Tr>
                   <Table.Th>Tarih</Table.Th>
                   <Table.Th>Aktör</Table.Th>
-                  <Table.Th>Action</Table.Th>
-                  <Table.Th>Entity</Table.Th>
+                  <Table.Th>Aksiyon</Table.Th>
+                  <Table.Th>Varlık</Table.Th>
                   <Table.Th>Sonuç</Table.Th>
                   <Table.Th>IP</Table.Th>
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
                 {logs.map((log) => (
-                  <Table.Tr
-                    key={log.auditLogId}
-                    style={{ cursor: "pointer" }}
-                    onClick={() => setDetail(log)}
-                  >
+                  <Table.Tr key={log.auditLogId} onClick={() => setDetail(log)}>
                     <Table.Td>
                       <Text size="xs">
-                        {new Date(log.createdAt).toLocaleString("tr-TR")}
+                        {formatDateTime(log.createdAt)}
                       </Text>
                     </Table.Td>
                     <Table.Td>{log.actorUsername ?? "-"}</Table.Td>
@@ -162,7 +158,7 @@ export function AuditLogsPage() {
                 ))}
               </Table.Tbody>
             </Table>
-          </Table.ScrollContainer>
+          </DataTableScroll>
         </Paper>
       )}
 
@@ -175,7 +171,7 @@ export function AuditLogsPage() {
       <Modal
         opened={detail != null}
         onClose={() => setDetail(null)}
-        title="Audit Kaydı Detayı"
+        title="Denetim Kaydı Detayı"
         centered
         size="lg"
       >
@@ -183,7 +179,7 @@ export function AuditLogsPage() {
           <Stack gap="xs">
             <Group>
               <Text size="sm" fw={600}>
-                Action:
+                Aksiyon:
               </Text>
               <Code>{detail.action}</Code>
               <Badge color={OUTCOME_COLORS[detail.outcome] ?? "gray"} size="sm">
@@ -194,16 +190,16 @@ export function AuditLogsPage() {
               <b>Aktör:</b> {detail.actorUsername ?? "-"}
             </Text>
             <Text size="sm">
-              <b>Entity:</b> {detail.entityType} {detail.entityId ?? ""}
+              <b>Varlık:</b> {detail.entityType} {detail.entityId ?? ""}
             </Text>
             <Text size="sm">
-              <b>Tarih:</b> {new Date(detail.createdAt).toLocaleString("tr-TR")}
+              <b>Tarih:</b> {formatDateTime(detail.createdAt)}
             </Text>
             <Text size="sm">
               <b>IP:</b> {detail.ipAddress ?? "-"}
             </Text>
             <Text size="sm">
-              <b>Correlation:</b> {detail.correlationId ?? "-"}
+              <b>Korelasyon:</b> {detail.correlationId ?? "-"}
             </Text>
             <Text size="sm" fw={600}>
               Detaylar:

@@ -106,3 +106,13 @@ export async function updateRoles(
     next(err);
   }
 }
+
+export async function remove(req: Request, res: Response, next: NextFunction): Promise<void> {
+  try {
+    const id = idParam.parse(req.params.id);
+    await userService.remove(id, actorOf(req), req);
+    sendSuccess(res, { deleted: true });
+  } catch (err) {
+    next(err);
+  }
+}

@@ -11,6 +11,8 @@ import * as auditService from "../audit/audit.service";
 import * as authRepository from "./auth.repository";
 import {
   CurrentUser,
+  DbRefreshTokenRow,
+  DbSessionRow,
   LoginResult,
   MeResponse,
   RequestContextInfo,
@@ -18,9 +20,37 @@ import {
 import { ChangePasswordInput, LoginInput } from "./auth.schemas";
 
 const INVALID_CREDENTIALS_MESSAGE = "Kullanıcı adı veya parola hatalı.";
+const REFRESH_TOKEN_RETRY_GRACE_MS = 60 * 1000;
 
 function refreshTokenExpiry(): Date {
   return new Date(Date.now() + env.REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000);
+}
+
+export function canReuseLoginSession(
+  deviceId: string | null,
+  session: DbSessionRow | null,
+  now = new Date()
+): session is DbSessionRow {
+  return Boolean(
+    deviceId &&
+      session &&
+      session.device_id === deviceId &&
+      !session.revoked_at &&
+      session.expires_at.getTime() > now.getTime()
+  );
+}
+
+export function shouldRevokeRefreshTokenReuse(
+  token: DbRefreshTokenRow,
+  now = new Date()
+): boolean {
+  if (!token.revoked_at) return false;
+
+  const isRecentRotationRetry =
+    token.replaced_by_token_id &&
+    now.getTime() - token.revoked_at.getTime() <= REFRESH_TOKEN_RETRY_GRACE_MS;
+
+  return !isRecentRotationRetry;
 }
 
 async function buildMeResponse(userId: string): Promise<MeResponse> {
@@ -120,13 +150,31 @@ export async function login(
 
   await authRepository.recordSuccessfulLogin(user.user_id);
 
-  const sessionId = await authRepository.createSession({
-    userId: user.user_id,
-    deviceId: context.deviceId,
-    ipAddress: context.ipAddress,
-    userAgent: context.userAgent,
-    expiresAt: refreshTokenExpiry(),
-  });
+  const expiresAt = refreshTokenExpiry();
+  const reusableSession = await authRepository.findReusableSession(
+    user.user_id,
+    context.deviceId
+  );
+  const shouldReuseSession = canReuseLoginSession(context.deviceId, reusableSession);
+  const sessionId = shouldReuseSession
+    ? reusableSession.session_id
+    : await authRepository.createSession({
+        userId: user.user_id,
+        deviceId: context.deviceId,
+        ipAddress: context.ipAddress,
+        userAgent: context.userAgent,
+        expiresAt,
+      });
+
+  if (shouldReuseSession) {
+    await authRepository.extendSession({
+      sessionId,
+      ipAddress: context.ipAddress,
+      userAgent: context.userAgent,
+      expiresAt,
+    });
+    await authRepository.revokeRefreshTokensForSession(sessionId);
+  }
 
   const me = await buildMeResponse(user.user_id);
 
@@ -144,7 +192,7 @@ export async function login(
     sessionId,
     tokenHash: sha256(refreshToken),
     familyId: crypto.randomUUID(),
-    expiresAt: refreshTokenExpiry(),
+    expiresAt,
   });
 
   await writeHistory("success", null);
@@ -186,7 +234,7 @@ export async function refresh(
       );
     }
 
-    if (existing.revoked_at) {
+    if (existing.revoked_at && shouldRevokeRefreshTokenReuse(existing)) {
       // Token reuse: aile revoke edilir (token hırsızlığı varsayımı).
       await authRepository.revokeRefreshTokenFamily(existing.family_id, transaction);
       await authRepository.revokeSession(existing.session_id, "refresh_token_reuse", transaction);

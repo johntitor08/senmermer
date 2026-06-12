@@ -21,14 +21,14 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { label: "Dashboard", to: "/", icon: <IconLayoutDashboard size={18} /> },
+  { label: "Kontrol Paneli", to: "/", icon: <IconLayoutDashboard size={18} /> },
   { label: "Kullanıcılar", to: "/users", icon: <IconUsers size={18} />, permission: "users.read" },
   { label: "Departmanlar", to: "/departments", icon: <IconBuilding size={18} />, permission: "departments.read" },
   { label: "Roller", to: "/roles", icon: <IconShieldLock size={18} />, permission: "roles.read" },
   { label: "Uygulama Yönetimi", to: "/applications", icon: <IconApps size={18} />, permission: "applications.read" },
   { label: "Bildirimler", to: "/notifications", icon: <IconBell size={18} /> },
-  { label: "Sessionlar", to: "/sessions", icon: <IconDeviceDesktop size={18} />, anyOf: ["sessions.read"] },
-  { label: "Audit Logları", to: "/audit-logs", icon: <IconClipboardList size={18} />, permission: "audit.read" },
+  { label: "Oturumlar", to: "/sessions", icon: <IconDeviceDesktop size={18} />, anyOf: ["sessions.read"] },
+  { label: "Denetim Kayıtları", to: "/audit-logs", icon: <IconClipboardList size={18} />, permission: "audit.read" },
 ];
 
 export function Navigation({ onNavigate }: { onNavigate?: () => void }) {
@@ -48,6 +48,7 @@ export function Navigation({ onNavigate }: { onNavigate?: () => void }) {
           to={item.to}
           label={item.label}
           leftSection={item.icon}
+          className="app-nav-link"
           active={location.pathname === item.to}
           onClick={onNavigate}
         />

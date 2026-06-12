@@ -1,4 +1,5 @@
 import { ApiMeta, ApiResponse } from "./api.types";
+import { getBrowserDeviceId } from "./deviceId";
 
 const API_BASE_URL: string =
   (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "http://localhost:4000/api";
@@ -68,6 +69,10 @@ async function doFetch<T>(
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
   };
+  const deviceId = getBrowserDeviceId();
+  if (deviceId) {
+    headers["x-device-id"] = deviceId;
+  }
   if (!options.skipAuth && accessToken) {
     headers.Authorization = `Bearer ${accessToken}`;
   }

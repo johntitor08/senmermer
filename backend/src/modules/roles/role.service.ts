@@ -149,7 +149,7 @@ export async function updatePermissions(
 }
 
 /**
- * Rol silme pasifleştirme olarak uygulanır. Sistem rolleri silinemez.
+ * Sistem rolleri ve kullanıcıya atanmış roller silinemez.
  */
 export async function remove(id: string, req: Request): Promise<void> {
   const existing = await getById(id);
@@ -160,8 +160,14 @@ export async function remove(id: string, req: Request): Promise<void> {
       "Sistem rolleri silinemez."
     );
   }
+  if (existing.userCount > 0) {
+    throw AppError.conflict(
+      ErrorCodes.CONFLICT,
+      "Kullanıcıya atanmış rol silinemez."
+    );
+  }
 
-  await roleRepository.deactivateRole(id);
+  await roleRepository.deleteRole(id);
 
   await auditService.record(
     auditService.fromRequest(req, {
@@ -169,7 +175,7 @@ export async function remove(id: string, req: Request): Promise<void> {
       entityType: "role",
       entityId: id,
       outcome: "success",
-      details: { code: existing.code, softDelete: true },
+      details: { code: existing.code },
     })
   );
 }

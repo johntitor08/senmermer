@@ -20,6 +20,7 @@ import { useAuth } from "../../shared/auth/AuthProvider";
 import { LoadingState } from "../../shared/ui/LoadingState";
 import { EmptyState } from "../../shared/ui/EmptyState";
 import { PermissionGuard } from "../../shared/ui/PermissionGuard";
+import { formatDateTime } from "../../shared/utils/date";
 import { NotificationFormModal } from "./NotificationFormModal";
 
 const PAGE_SIZE = 20;
@@ -173,7 +174,7 @@ export function NotificationsPage() {
                     {notification.body}
                   </Text>
                   <Text size="xs" c="dimmed" mt={4}>
-                    {new Date(notification.createdAt).toLocaleString("tr-TR")}
+                    {formatDateTime(notification.createdAt)}
                   </Text>
                 </div>
                 <Group gap={4} wrap="nowrap">

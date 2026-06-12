@@ -22,6 +22,11 @@ import { LoadingState } from "../../shared/ui/LoadingState";
 import { EmptyState } from "../../shared/ui/EmptyState";
 import { PermissionGuard } from "../../shared/ui/PermissionGuard";
 import { ConfirmDialog } from "../../shared/ui/ConfirmDialog";
+import {
+  DATA_TABLE_ACTIONS_CELL_CLASS,
+  DATA_TABLE_PRIMARY_CELL_CLASS,
+  DataTableScroll,
+} from "../../shared/ui/DataTableScroll";
 import { RoleFormModal } from "./RoleFormModal";
 
 const PAGE_SIZE = 20;
@@ -81,7 +86,7 @@ export function RolesPage() {
     setDeleteBusy(true);
     try {
       await api.delete(`/roles/${deleteTarget.id}`);
-      notifications.show({ color: "green", message: "Rol pasifleştirildi." });
+      notifications.show({ color: "green", message: "Rol silindi." });
       setDeleteTarget(null);
       await loadRoles();
     } catch (err) {
@@ -111,17 +116,15 @@ export function RolesPage() {
         </PermissionGuard>
       </Group>
 
-      <Paper withBorder p="md" radius="md">
-        <TextInput
-          placeholder="Ara (ad veya kod)"
-          leftSection={<IconSearch size={16} />}
-          value={search}
-          onChange={(e) => {
-            setSearch(e.currentTarget.value);
-            setPage(1);
-          }}
-        />
-      </Paper>
+      <TextInput
+        placeholder="Ara (ad veya kod)"
+        leftSection={<IconSearch size={16} />}
+        value={search}
+        onChange={(e) => {
+          setSearch(e.currentTarget.value);
+          setPage(1);
+        }}
+      />
 
       {loading ? (
         <LoadingState />
@@ -129,22 +132,22 @@ export function RolesPage() {
         <EmptyState title="Rol bulunamadı" />
       ) : (
         <Paper withBorder radius="md">
-          <Table.ScrollContainer minWidth={800}>
+          <DataTableScroll minWidth={960}>
             <Table striped highlightOnHover>
               <Table.Thead>
                 <Table.Tr>
-                  <Table.Th>Rol</Table.Th>
+                  <Table.Th className={DATA_TABLE_PRIMARY_CELL_CLASS}>Rol</Table.Th>
                   <Table.Th>Kod</Table.Th>
-                  <Table.Th>Permission</Table.Th>
+                  <Table.Th>Yetki</Table.Th>
                   <Table.Th>Kullanıcı</Table.Th>
                   <Table.Th>Durum</Table.Th>
-                  <Table.Th>İşlemler</Table.Th>
+                  <Table.Th className={DATA_TABLE_ACTIONS_CELL_CLASS}>İşlemler</Table.Th>
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
                 {roles.map((role) => (
                   <Table.Tr key={role.id}>
-                    <Table.Td>
+                    <Table.Td className={DATA_TABLE_PRIMARY_CELL_CLASS}>
                       <Group gap={6}>
                         <Text size="sm" fw={500}>
                           {role.name}
@@ -156,7 +159,7 @@ export function RolesPage() {
                         ) : null}
                       </Group>
                       {role.description ? (
-                        <Text size="xs" c="dimmed" lineClamp={1}>
+                        <Text size="xs" c="dimmed">
                           {role.description}
                         </Text>
                       ) : null}
@@ -173,7 +176,7 @@ export function RolesPage() {
                         {role.isActive ? "Aktif" : "Pasif"}
                       </Badge>
                     </Table.Td>
-                    <Table.Td>
+                    <Table.Td className={DATA_TABLE_ACTIONS_CELL_CLASS}>
                       <Group gap={4} wrap="nowrap">
                         <PermissionGuard permission="roles.update">
                           <Tooltip label="Düzenle">
@@ -189,8 +192,8 @@ export function RolesPage() {
                           </Tooltip>
                         </PermissionGuard>
                         <PermissionGuard permission="roles.delete">
-                          {!role.isSystem && role.isActive ? (
-                            <Tooltip label="Pasifleştir">
+                          {!role.isSystem ? (
+                            <Tooltip label="Sil">
                               <ActionIcon
                                 variant="subtle"
                                 color="red"
@@ -207,7 +210,7 @@ export function RolesPage() {
                 ))}
               </Table.Tbody>
             </Table>
-          </Table.ScrollContainer>
+          </DataTableScroll>
         </Paper>
       )}
 
@@ -230,9 +233,9 @@ export function RolesPage() {
 
       <ConfirmDialog
         opened={deleteTarget != null}
-        title="Rolü pasifleştir"
-        message={`${deleteTarget?.name ?? ""} pasifleştirilecek. Devam edilsin mi?`}
-        confirmLabel="Pasifleştir"
+        title="Rolü sil"
+        message={`${deleteTarget?.name ?? ""} kalıcı olarak silinecek. Devam edilsin mi?`}
+        confirmLabel="Sil"
         loading={deleteBusy}
         onConfirm={() => void handleDelete()}
         onCancel={() => setDeleteTarget(null)}

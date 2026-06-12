@@ -246,3 +246,33 @@ export async function updatePassword(
     })
   );
 }
+
+export async function remove(
+  userId: string,
+  actor: CurrentUser,
+  req: Request
+): Promise<void> {
+  const existing = await getById(userId);
+
+  if (isProtectedSystemAccount(existing.username)) {
+    throw AppError.forbidden(
+      ErrorCodes.USER_SYSTEM_ACCOUNT_PROTECTED,
+      "Admin kullanıcısı silinemez."
+    );
+  }
+  if (userId === actor.userId) {
+    throw AppError.validation("Kendi hesabınızı silemezsiniz.");
+  }
+
+  await userRepository.deleteUser(userId);
+
+  await auditService.record(
+    auditService.fromRequest(req, {
+      action: "users.delete",
+      entityType: "user",
+      entityId: userId,
+      outcome: "success",
+      details: { username: existing.username },
+    })
+  );
+}

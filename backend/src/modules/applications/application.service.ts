@@ -126,16 +126,9 @@ export async function update(
   return getById(id);
 }
 
-/**
- * Uygulama silme fiziksel silme yerine pasifleştirme olarak uygulanır.
- */
 export async function remove(id: string, actor: CurrentUser, req: Request): Promise<void> {
   const existing = await getById(id);
-  await applicationRepository.updateApplication({
-    id,
-    isActive: false,
-    actorUserId: actor.userId,
-  });
+  await applicationRepository.deleteApplication(id);
 
   await auditService.record(
     auditService.fromRequest(req, {
@@ -143,7 +136,7 @@ export async function remove(id: string, actor: CurrentUser, req: Request): Prom
       entityType: "application",
       entityId: id,
       outcome: "success",
-      details: { appKey: existing.appKey, softDelete: true },
+      details: { appKey: existing.appKey },
     })
   );
 }

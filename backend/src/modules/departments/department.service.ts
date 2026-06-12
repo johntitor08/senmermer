@@ -103,8 +103,7 @@ export async function update(
 }
 
 /**
- * Silme fiziksel silme yerine pasifleştirme olarak uygulanır.
- * Alt departmanı veya bağlı kullanıcısı olan departman pasifleştirilemez.
+ * Alt departmanı veya bağlı kullanıcısı olan departman silinemez.
  */
 export async function remove(id: string, req: Request): Promise<void> {
   const existing = await getById(id);
@@ -112,17 +111,17 @@ export async function remove(id: string, req: Request): Promise<void> {
   if (existing.childCount > 0) {
     throw AppError.conflict(
       ErrorCodes.DEPARTMENT_HAS_CHILDREN,
-      "Alt departmanları olan bir departman pasifleştirilemez."
+      "Alt departmanları olan bir departman silinemez."
     );
   }
   if (existing.userCount > 0) {
     throw AppError.conflict(
       ErrorCodes.DEPARTMENT_HAS_USERS,
-      "Bağlı kullanıcıları olan bir departman pasifleştirilemez."
+      "Bağlı kullanıcıları olan bir departman silinemez."
     );
   }
 
-  await departmentRepository.deactivateDepartment(id);
+  await departmentRepository.deleteDepartment(id);
 
   await auditService.record(
     auditService.fromRequest(req, {
@@ -130,7 +129,7 @@ export async function remove(id: string, req: Request): Promise<void> {
       entityType: "department",
       entityId: id,
       outcome: "success",
-      details: { name: existing.name, code: existing.code, softDelete: true },
+      details: { name: existing.name, code: existing.code },
     })
   );
 }

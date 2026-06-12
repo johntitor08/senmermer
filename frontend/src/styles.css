@@ -1,0 +1,183 @@
+.data-table-scroll {
+  cursor: grab;
+  user-select: auto;
+}
+
+.data-table-scroll--dragging {
+  cursor: grabbing;
+  user-select: none;
+}
+
+.data-table-scroll--dragging * {
+  cursor: grabbing !important;
+}
+
+.data-table-scroll table {
+  table-layout: auto;
+}
+
+.data-table-scroll th,
+.data-table-scroll td {
+  min-width: 160px;
+  vertical-align: middle;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.data-table-scroll .data-table-primary-cell {
+  min-width: 280px;
+  width: 280px;
+}
+
+.data-table-scroll .data-table-actions-cell {
+  min-width: 112px;
+  width: 112px;
+}
+
+.data-table-scroll .mantine-ActionIcon-root,
+.data-table-scroll .mantine-Button-root,
+.data-table-scroll a {
+  cursor: pointer;
+}
+
+.data-table-scroll input,
+.data-table-scroll textarea,
+.data-table-scroll select {
+  cursor: text;
+}
+
+.app-shell-header-inner {
+  min-width: 0;
+}
+
+.app-header-main {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+}
+
+.app-sidebar-logo-zone {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  padding-inline: var(--mantine-spacing-md);
+  border-bottom: 1px solid var(--mantine-color-gray-3);
+}
+
+.app-shell-navbar-scroll {
+  min-height: 0;
+}
+
+.platform-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  text-decoration: none;
+  color: inherit;
+}
+
+.platform-logo-copy {
+  min-width: 0;
+}
+
+.platform-logo-title,
+.platform-logo-subtitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.platform-logo-mark {
+  flex-shrink: 0;
+}
+
+.app-shell-navbar {
+  border-right-color: var(--mantine-color-gray-3);
+}
+
+.app-header {
+  min-width: 0;
+}
+
+.app-header-actions {
+  flex-shrink: 0;
+}
+
+.app-header-user-copy {
+  max-width: 180px;
+  min-width: 0;
+}
+
+.app-header-user-copy .mantine-Text-root {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-nav-link {
+  border-radius: 8px;
+  min-height: 42px;
+}
+
+.login-screen {
+  position: relative;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(248, 250, 252, 0.96), rgba(241, 245, 249, 0.98)),
+    var(--mantine-color-gray-0);
+}
+
+.login-background-grid {
+  position: absolute;
+  inset: -20%;
+  pointer-events: none;
+  opacity: 0.34;
+  background-image:
+    linear-gradient(rgba(59, 130, 246, 0.09) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(59, 130, 246, 0.08) 1px, transparent 1px);
+  background-size: 42px 42px;
+  animation: login-grid-drift 18s linear infinite;
+}
+
+.login-card {
+  position: relative;
+  z-index: 1;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(10px);
+}
+
+@keyframes login-grid-drift {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+
+  to {
+    transform: translate3d(42px, 42px, 0);
+  }
+}
+
+@media (max-width: 62em) {
+  .app-shell-navbar {
+    width: min(86vw, 320px);
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+  }
+}
+
+@media (max-width: 36em) {
+  .app-header {
+    padding-inline: 6px;
+  }
+
+  .app-header-user-copy {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-background-grid {
+    animation: none;
+  }
+}

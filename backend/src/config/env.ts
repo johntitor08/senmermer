@@ -60,7 +60,7 @@ const envSchema = z.object({
   ACCOUNT_LOCK_MAX_ATTEMPTS: intString(1, 100).default(5),
   ACCOUNT_LOCK_MINUTES: intString(1, 1440).default(15),
 
-  CORS_ORIGINS: z.string().default("http://localhost:5173,http://localhost:4173"),
+  CORS_ORIGINS: z.string().default("http://localhost:5173,http://localhost:5174,http://127.0.0.1:5174,http://localhost:4173"),
 });
 
 const parsed = envSchema.safeParse(process.env);

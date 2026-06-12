@@ -202,14 +202,21 @@ export async function replaceRolePermissions(entry: {
   });
 }
 
-export async function deactivateRole(id: string): Promise<void> {
+export async function deleteRole(id: string): Promise<void> {
   const pool = await getPool();
-  await pool
-    .request()
-    .input("id", sql.UniqueIdentifier, id)
-    .query(`
-      UPDATE dbo.roles
-      SET is_active = 0, updated_at = SYSUTCDATETIME()
-      WHERE role_id = @id
-    `);
+  const transaction = new sql.Transaction(pool);
+  await transaction.begin();
+  try {
+    await transaction
+      .request()
+      .input("id", sql.UniqueIdentifier, id)
+      .query(`
+        DELETE FROM dbo.application_permission_grants WHERE role_id = @id;
+        DELETE FROM dbo.roles WHERE role_id = @id;
+      `);
+    await transaction.commit();
+  } catch (err) {
+    await transaction.rollback();
+    throw err;
+  }
 }
