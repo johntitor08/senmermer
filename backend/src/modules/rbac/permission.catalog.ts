@@ -13,6 +13,7 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
   { code: "users.status.update", resource: "users", action: "status.update", description: "Kullanıcı durumunu güncelleme" },
   { code: "users.roles.assign", resource: "users", action: "roles.assign", description: "Kullanıcıya rol atama" },
   { code: "users.password.update", resource: "users", action: "password.update", description: "Kullanıcı parolası belirleme" },
+  { code: "users.delete", resource: "users", action: "delete", description: "Kullanıcı silme" },
 
   { code: "departments.read", resource: "departments", action: "read", description: "Departmanları görüntüleme" },
   { code: "departments.create", resource: "departments", action: "create", description: "Departman oluşturma" },

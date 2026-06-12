@@ -32,7 +32,7 @@ interface OverrideRow {
 }
 
 /**
- * Dashboard erişimi (kim görür) ile uygulama içi scope yetkileri
+ * Kontrol paneli erişimi (kim görür) ile uygulama içi kapsam yetkileri
  * (kim ne yapar) ayrı sekmelerde yönetilir.
  */
 export function ApplicationAccessModal({
@@ -145,19 +145,19 @@ export function ApplicationAccessModal({
 
         <Tabs defaultValue="dashboard">
           <Tabs.List>
-            <Tabs.Tab value="dashboard">Dashboard Erişimi</Tabs.Tab>
+            <Tabs.Tab value="dashboard">Kontrol Paneli Erişimi</Tabs.Tab>
             {hasPermission("applications.permissions.assign") ? (
-              <Tabs.Tab value="scopes">Scope Yetkileri</Tabs.Tab>
+              <Tabs.Tab value="scopes">Kapsam Yetkileri</Tabs.Tab>
             ) : null}
             {hasPermission("applications.users.assign") ? (
-              <Tabs.Tab value="overrides">Overrideler</Tabs.Tab>
+              <Tabs.Tab value="overrides">Özel Kurallar</Tabs.Tab>
             ) : null}
           </Tabs.List>
 
           <Tabs.Panel value="dashboard" pt="md">
             <Stack>
               <Text size="sm" c="dimmed">
-                Bu uygulamayı dashboard üzerinde kimlerin göreceğini belirler. Uygulama içi
+                Bu uygulamayı kontrol panelinde kimlerin göreceğini belirler. Uygulama içi
                 işlem yetkisi ayrıdır.
               </Text>
               {hasPermission("applications.roles.assign") ? (
@@ -184,7 +184,7 @@ export function ApplicationAccessModal({
           <Tabs.Panel value="scopes" pt="md">
             <Stack>
               <Text size="sm" c="dimmed">
-                Hedef uygulama içinde kimin hangi işlemi (view/edit/delete/admin)
+                Hedef uygulama içinde kimin hangi işlemi (görüntüleme/düzenleme/silme/yönetim)
                 yapabileceğini belirler.
               </Text>
               {SCOPES.map((scope) => (
@@ -224,7 +224,7 @@ export function ApplicationAccessModal({
           <Tabs.Panel value="overrides" pt="md">
             <Stack>
               <Text size="sm" c="dimmed">
-                Kullanıcıya özel allow/deny kuralları. Deny her zaman önceliklidir.
+                Kullanıcıya özel izin/verme engelleme kuralları. Engelleme her zaman önceliklidir.
               </Text>
               {overrides.map((override, index) => (
                 <Group key={index} align="flex-end" wrap="nowrap">
@@ -243,8 +243,8 @@ export function ApplicationAccessModal({
                   <Select
                     label="Tür"
                     data={[
-                      { value: "allow", label: "Allow" },
-                      { value: "deny", label: "Deny" },
+                      { value: "allow", label: "İzin ver" },
+                      { value: "deny", label: "Engelle" },
                     ]}
                     value={override.accessType}
                     onChange={(value) =>
@@ -290,7 +290,7 @@ export function ApplicationAccessModal({
                   ])
                 }
               >
-                Override Ekle
+                Özel Kural Ekle
               </Button>
             </Stack>
           </Tabs.Panel>

@@ -14,3 +14,4 @@ userRouter.put("/:id", requirePermission("users.update"), userController.update)
 userRouter.put("/:id/password", requirePermission("users.password.update"), userController.updatePassword);
 userRouter.put("/:id/status", requirePermission("users.status.update"), userController.updateStatus);
 userRouter.put("/:id/roles", requirePermission("users.roles.assign"), userController.updateRoles);
+userRouter.delete("/:id", requirePermission("users.delete"), userController.remove);

@@ -21,6 +21,7 @@ import {
   IconLockOpen,
   IconPlus,
   IconSearch,
+  IconTrash,
   IconUserOff,
   IconUserUp,
 } from "@tabler/icons-react";
@@ -31,6 +32,12 @@ import { LoadingState } from "../../shared/ui/LoadingState";
 import { EmptyState } from "../../shared/ui/EmptyState";
 import { PermissionGuard } from "../../shared/ui/PermissionGuard";
 import { ConfirmDialog } from "../../shared/ui/ConfirmDialog";
+import {
+  DATA_TABLE_ACTIONS_CELL_CLASS,
+  DATA_TABLE_PRIMARY_CELL_CLASS,
+  DataTableScroll,
+} from "../../shared/ui/DataTableScroll";
+import { formatDateTime } from "../../shared/utils/date";
 import { UserFormModal } from "./UserFormModal";
 import { UserPasswordModal } from "./UserPasswordModal";
 
@@ -54,6 +61,8 @@ export function UsersPage() {
   const [passwordUser, setPasswordUser] = useState<UserDto | null>(null);
   const [statusTarget, setStatusTarget] = useState<UserDto | null>(null);
   const [statusBusy, setStatusBusy] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<UserDto | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
@@ -134,6 +143,25 @@ export function UsersPage() {
     }
   };
 
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    if (!hasPermission("users.delete")) return;
+    setDeleteBusy(true);
+    try {
+      await api.delete(`/users/${deleteTarget.id}`);
+      notifications.show({ color: "green", message: "Kullanıcı silindi." });
+      setDeleteTarget(null);
+      await loadUsers();
+    } catch (err) {
+      notifications.show({
+        color: "red",
+        message: err instanceof ApiRequestError ? err.message : "Kullanıcı silinemedi.",
+      });
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
+
   const isLocked = (user: UserDto) =>
     user.lockedUntilAt != null && new Date(user.lockedUntilAt).getTime() > Date.now();
 
@@ -154,56 +182,54 @@ export function UsersPage() {
         </PermissionGuard>
       </Group>
 
-      <Paper withBorder p="md" radius="md">
-        <Group>
-          <TextInput
-            placeholder="Ara (kullanıcı adı, ad, e-posta)"
-            leftSection={<IconSearch size={16} />}
-            value={search}
-            onChange={(e) => {
-              setSearch(e.currentTarget.value);
-              setPage(1);
-            }}
-            style={{ flex: 1, minWidth: 200 }}
-          />
-          <Select
-            placeholder="Durum"
-            clearable
-            data={[
-              { value: "active", label: "Aktif" },
-              { value: "inactive", label: "Pasif" },
-              { value: "locked", label: "Kilitli" },
-            ]}
-            value={statusFilter}
-            onChange={(v) => {
-              setStatusFilter(v);
-              setPage(1);
-            }}
-          />
-          <Select
-            placeholder="Departman"
-            clearable
-            searchable
-            data={departments.map((d) => ({ value: d.id, label: d.name }))}
-            value={departmentFilter}
-            onChange={(v) => {
-              setDepartmentFilter(v);
-              setPage(1);
-            }}
-          />
-          <Select
-            placeholder="Rol"
-            clearable
-            searchable
-            data={roles.map((r) => ({ value: r.code, label: r.name }))}
-            value={roleFilter}
-            onChange={(v) => {
-              setRoleFilter(v);
-              setPage(1);
-            }}
-          />
-        </Group>
-      </Paper>
+      <Group>
+        <TextInput
+          placeholder="Ara (kullanıcı adı, ad, e-posta)"
+          leftSection={<IconSearch size={16} />}
+          value={search}
+          onChange={(e) => {
+            setSearch(e.currentTarget.value);
+            setPage(1);
+          }}
+          style={{ flex: 1, minWidth: 200 }}
+        />
+        <Select
+          placeholder="Durum"
+          clearable
+          data={[
+            { value: "active", label: "Aktif" },
+            { value: "inactive", label: "Pasif" },
+            { value: "locked", label: "Kilitli" },
+          ]}
+          value={statusFilter}
+          onChange={(v) => {
+            setStatusFilter(v);
+            setPage(1);
+          }}
+        />
+        <Select
+          placeholder="Departman"
+          clearable
+          searchable
+          data={departments.map((d) => ({ value: d.id, label: d.name }))}
+          value={departmentFilter}
+          onChange={(v) => {
+            setDepartmentFilter(v);
+            setPage(1);
+          }}
+        />
+        <Select
+          placeholder="Rol"
+          clearable
+          searchable
+          data={roles.map((r) => ({ value: r.code, label: r.name }))}
+          value={roleFilter}
+          onChange={(v) => {
+            setRoleFilter(v);
+            setPage(1);
+          }}
+        />
+      </Group>
 
       {loading ? (
         <LoadingState />
@@ -211,23 +237,23 @@ export function UsersPage() {
         <EmptyState title="Kullanıcı bulunamadı" />
       ) : (
         <Paper withBorder radius="md">
-          <Table.ScrollContainer minWidth={900}>
+          <DataTableScroll minWidth={1240}>
             <Table striped highlightOnHover>
               <Table.Thead>
                 <Table.Tr>
-                  <Table.Th>Kullanıcı</Table.Th>
+                  <Table.Th className={DATA_TABLE_PRIMARY_CELL_CLASS}>Kullanıcı</Table.Th>
                   <Table.Th>Departman</Table.Th>
                   <Table.Th>Roller</Table.Th>
                   <Table.Th>Durum</Table.Th>
                   <Table.Th>Son giriş</Table.Th>
                   <Table.Th>Son uygulama</Table.Th>
-                  <Table.Th>İşlemler</Table.Th>
+                  <Table.Th className={DATA_TABLE_ACTIONS_CELL_CLASS}>İşlemler</Table.Th>
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
                 {users.map((user) => (
                   <Table.Tr key={user.id}>
-                    <Table.Td>
+                    <Table.Td className={DATA_TABLE_PRIMARY_CELL_CLASS}>
                       <Text size="sm" fw={500}>
                         {user.displayName}
                       </Text>
@@ -263,15 +289,13 @@ export function UsersPage() {
                     </Table.Td>
                     <Table.Td>
                       <Text size="xs">
-                        {user.lastLoginAt
-                          ? new Date(user.lastLoginAt).toLocaleString("tr-TR")
-                          : "-"}
+                        {formatDateTime(user.lastLoginAt)}
                       </Text>
                     </Table.Td>
                     <Table.Td>
                       <Text size="xs">{user.lastApplicationName ?? "-"}</Text>
                     </Table.Td>
-                    <Table.Td>
+                    <Table.Td className={DATA_TABLE_ACTIONS_CELL_CLASS}>
                       <Group gap={4} wrap="nowrap">
                         <PermissionGuard permission="users.update">
                           <Tooltip label="Düzenle">
@@ -321,13 +345,24 @@ export function UsersPage() {
                             </ActionIcon>
                           </Tooltip>
                         </PermissionGuard>
+                        <PermissionGuard permission="users.delete">
+                          <Tooltip label="Sil">
+                            <ActionIcon
+                              variant="subtle"
+                              color="red"
+                              onClick={() => setDeleteTarget(user)}
+                            >
+                              <IconTrash size={16} />
+                            </ActionIcon>
+                          </Tooltip>
+                        </PermissionGuard>
                       </Group>
                     </Table.Td>
                   </Table.Tr>
                 ))}
               </Table.Tbody>
             </Table>
-          </Table.ScrollContainer>
+          </DataTableScroll>
         </Paper>
       )}
 
@@ -368,6 +403,16 @@ export function UsersPage() {
         loading={statusBusy}
         onConfirm={() => void toggleStatus()}
         onCancel={() => setStatusTarget(null)}
+      />
+      <ConfirmDialog
+        opened={deleteTarget != null}
+        title="Kullanıcıyı sil"
+        message={`${deleteTarget?.displayName ?? ""} kalıcı olarak silinecek. Devam edilsin mi?`}
+        confirmLabel="Sil"
+        confirmColor="red"
+        loading={deleteBusy}
+        onConfirm={() => void handleDelete()}
+        onCancel={() => setDeleteTarget(null)}
       />
     </Stack>
   );

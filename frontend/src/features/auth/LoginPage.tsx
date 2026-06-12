@@ -3,7 +3,6 @@ import {
   Alert,
   Button,
   Center,
-  Container,
   Paper,
   PasswordInput,
   Stack,
@@ -15,6 +14,7 @@ import { IconAlertCircle } from "@tabler/icons-react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { ApiRequestError } from "../../shared/api/client";
 import { useAuth } from "../../shared/auth/AuthProvider";
+import { LOGIN_CARD_MAX_WIDTH } from "../../shared/layout/responsiveLayout";
 
 export function LoginPage() {
   const { login, isAuthenticated, isLoading } = useAuth();
@@ -53,18 +53,27 @@ export function LoginPage() {
   };
 
   return (
-    <Center mih="100vh" bg="var(--mantine-color-gray-0)">
-      <Container size={420} w="100%">
-        <Title ta="center" order={2}>
-          Sen Mermer Platform
-        </Title>
-        <Text c="dimmed" size="sm" ta="center" mt={5}>
-          Şirket uygulamalarına merkezi giriş
-        </Text>
+    <Center mih="100vh" className="login-screen" px="md">
+      <div className="login-background-grid" aria-hidden="true" />
+      <Paper
+        withBorder
+        shadow="sm"
+        p="xl"
+        radius="md"
+        w="100%"
+        maw={LOGIN_CARD_MAX_WIDTH}
+        className="login-card"
+      >
+        <Stack gap="lg">
+          <Stack gap={4} ta="center">
+            <Title order={2}>Sen Mermer Platform</Title>
+            <Text c="dimmed" size="sm">
+              Şirket uygulamalarına merkezi giriş
+            </Text>
+          </Stack>
 
-        <Paper withBorder shadow="md" p="lg" mt="xl" radius="md">
           <form onSubmit={handleSubmit}>
-            <Stack>
+            <Stack gap="md">
               {error ? (
                 <Alert color="red" icon={<IconAlertCircle size={16} />}>
                   {error}
@@ -91,8 +100,8 @@ export function LoginPage() {
               </Button>
             </Stack>
           </form>
-        </Paper>
-      </Container>
+        </Stack>
+      </Paper>
     </Center>
   );
 }

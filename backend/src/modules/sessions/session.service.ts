@@ -14,6 +14,7 @@ export async function listAll(filters: {
   activeOnly: boolean;
   search?: string;
 }): Promise<{ items: SessionItem[]; total: number }> {
+  await sessionRepository.deleteEndedSessions(filters.userId);
   return sessionRepository.listSessions(filters);
 }
 
@@ -22,11 +23,12 @@ export async function listMine(
   page: number,
   pageSize: number
 ): Promise<{ items: SessionItem[]; total: number }> {
+  await sessionRepository.deleteEndedSessions(actor.userId);
   return sessionRepository.listSessions({
     page,
     pageSize,
     userId: actor.userId,
-    activeOnly: false,
+    activeOnly: true,
   });
 }
 

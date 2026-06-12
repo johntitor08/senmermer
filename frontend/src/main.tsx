@@ -4,6 +4,7 @@ import { MantineProvider } from "@mantine/core";
 import { Notifications } from "@mantine/notifications";
 import "@mantine/core/styles.css";
 import "@mantine/notifications/styles.css";
+import "./styles.css";
 import { App } from "./app/App";
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(

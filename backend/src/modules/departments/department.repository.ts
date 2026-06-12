@@ -151,14 +151,10 @@ export async function updateDepartment(entry: {
   );
 }
 
-export async function deactivateDepartment(id: string): Promise<void> {
+export async function deleteDepartment(id: string): Promise<void> {
   const pool = await getPool();
   await pool
     .request()
     .input("id", sql.UniqueIdentifier, id)
-    .query(`
-      UPDATE dbo.departments
-      SET is_active = 0, updated_at = SYSUTCDATETIME()
-      WHERE department_id = @id
-    `);
+    .query("DELETE FROM dbo.departments WHERE department_id = @id");
 }

@@ -23,6 +23,11 @@ import { useAuth } from "../../shared/auth/AuthProvider";
 import { LoadingState } from "../../shared/ui/LoadingState";
 import { EmptyState } from "../../shared/ui/EmptyState";
 import { ConfirmDialog } from "../../shared/ui/ConfirmDialog";
+import {
+  DATA_TABLE_ACTIONS_CELL_CLASS,
+  DataTableScroll,
+} from "../../shared/ui/DataTableScroll";
+import { formatDateTime } from "../../shared/utils/date";
 
 const PAGE_SIZE = 20;
 
@@ -64,7 +69,7 @@ export function SessionsPage() {
     } catch (err) {
       notifications.show({
         color: "red",
-        message: err instanceof ApiRequestError ? err.message : "Sessionlar yüklenemedi.",
+        message: err instanceof ApiRequestError ? err.message : "Oturumlar yüklenemedi.",
       });
     } finally {
       setLoading(false);
@@ -80,13 +85,13 @@ export function SessionsPage() {
     setRevokeBusy(true);
     try {
       await api.delete(`/sessions/${revokeTarget.id}`);
-      notifications.show({ color: "green", message: "Session sonlandırıldı." });
+      notifications.show({ color: "green", message: "Oturum sonlandırıldı." });
       setRevokeTarget(null);
       await loadSessions();
     } catch (err) {
       notifications.show({
         color: "red",
-        message: err instanceof ApiRequestError ? err.message : "Session sonlandırılamadı.",
+        message: err instanceof ApiRequestError ? err.message : "Oturum sonlandırılamadı.",
       });
     } finally {
       setRevokeBusy(false);
@@ -113,7 +118,7 @@ export function SessionsPage() {
   return (
     <Stack>
       <Group justify="space-between">
-        <Title order={2}>Sessionlar</Title>
+        <Title order={2}>Oturumlar</Title>
         <Button
           variant="light"
           color="red"
@@ -134,13 +139,12 @@ export function SessionsPage() {
         >
           <Tabs.List>
             <Tabs.Tab value="mine">Oturumlarım</Tabs.Tab>
-            <Tabs.Tab value="all">Tüm Sessionlar</Tabs.Tab>
+            <Tabs.Tab value="all">Tüm Oturumlar</Tabs.Tab>
           </Tabs.List>
         </Tabs>
       ) : null}
 
       {activeTab === "all" && canSeeAll ? (
-        <Paper withBorder p="md" radius="md">
           <Group>
             <TextInput
               placeholder="Kullanıcı ara"
@@ -161,16 +165,15 @@ export function SessionsPage() {
               }}
             />
           </Group>
-        </Paper>
       ) : null}
 
       {loading ? (
         <LoadingState />
       ) : sessions.length === 0 ? (
-        <EmptyState title="Session bulunamadı" />
+        <EmptyState title="Oturum bulunamadı" />
       ) : (
         <Paper withBorder radius="md">
-          <Table.ScrollContainer minWidth={900}>
+          <DataTableScroll minWidth={1240}>
             <Table striped highlightOnHover>
               <Table.Thead>
                 <Table.Tr>
@@ -180,7 +183,7 @@ export function SessionsPage() {
                   <Table.Th>Oluşturma</Table.Th>
                   <Table.Th>Son görülme</Table.Th>
                   <Table.Th>Durum</Table.Th>
-                  <Table.Th>İşlemler</Table.Th>
+                  <Table.Th className={DATA_TABLE_ACTIONS_CELL_CLASS}>İşlemler</Table.Th>
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
@@ -196,28 +199,28 @@ export function SessionsPage() {
                     </Table.Td>
                     <Table.Td>{session.ipAddress ?? "-"}</Table.Td>
                     <Table.Td>
-                      <Text size="xs" lineClamp={1} maw={240}>
+                      <Text size="xs">
                         {session.userAgent ?? "-"}
                       </Text>
                     </Table.Td>
                     <Table.Td>
                       <Text size="xs">
-                        {new Date(session.createdAt).toLocaleString("tr-TR")}
+                        {formatDateTime(session.createdAt)}
                       </Text>
                     </Table.Td>
                     <Table.Td>
                       <Text size="xs">
-                        {new Date(session.lastSeenAt).toLocaleString("tr-TR")}
+                        {formatDateTime(session.lastSeenAt)}
                       </Text>
                     </Table.Td>
-                    <Table.Td>
+                    <Table.Td className={DATA_TABLE_ACTIONS_CELL_CLASS}>
                       {session.isActive ? (
                         <Badge color="green" size="sm">
                           Aktif
                         </Badge>
                       ) : session.revokedAt ? (
                         <Badge color="red" size="sm">
-                          Revoke
+                          Sonlandırıldı
                         </Badge>
                       ) : (
                         <Badge color="gray" size="sm">
@@ -242,7 +245,7 @@ export function SessionsPage() {
                 ))}
               </Table.Tbody>
             </Table>
-          </Table.ScrollContainer>
+          </DataTableScroll>
         </Paper>
       )}
 
@@ -254,7 +257,7 @@ export function SessionsPage() {
 
       <ConfirmDialog
         opened={revokeTarget != null}
-        title="Session sonlandır"
+        title="Oturumu sonlandır"
         message={`${revokeTarget?.displayName ?? ""} kullanıcısının oturumu sonlandırılacak. Devam edilsin mi?`}
         confirmLabel="Sonlandır"
         loading={revokeBusy}

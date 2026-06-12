@@ -23,6 +23,11 @@ import { LoadingState } from "../../shared/ui/LoadingState";
 import { EmptyState } from "../../shared/ui/EmptyState";
 import { PermissionGuard } from "../../shared/ui/PermissionGuard";
 import { ConfirmDialog } from "../../shared/ui/ConfirmDialog";
+import {
+  DATA_TABLE_ACTIONS_CELL_CLASS,
+  DATA_TABLE_PRIMARY_CELL_CLASS,
+  DataTableScroll,
+} from "../../shared/ui/DataTableScroll";
 import { ApplicationFormModal } from "./ApplicationFormModal";
 import { ApplicationAccessModal } from "./ApplicationAccessModal";
 
@@ -93,7 +98,7 @@ export function ApplicationsPage() {
     setDeleteBusy(true);
     try {
       await api.delete(`/applications/${deleteTarget.id}`);
-      notifications.show({ color: "green", message: "Uygulama pasifleştirildi." });
+      notifications.show({ color: "green", message: "Uygulama silindi." });
       setDeleteTarget(null);
       await loadApplications();
     } catch (err) {
@@ -123,17 +128,15 @@ export function ApplicationsPage() {
         </PermissionGuard>
       </Group>
 
-      <Paper withBorder p="md" radius="md">
-        <TextInput
-          placeholder="Ara (ad veya app key)"
-          leftSection={<IconSearch size={16} />}
-          value={search}
-          onChange={(e) => {
-            setSearch(e.currentTarget.value);
-            setPage(1);
-          }}
-        />
-      </Paper>
+      <TextInput
+        placeholder="Ara (ad veya uygulama anahtarı)"
+        leftSection={<IconSearch size={16} />}
+        value={search}
+        onChange={(e) => {
+          setSearch(e.currentTarget.value);
+          setPage(1);
+        }}
+      />
 
       {loading ? (
         <LoadingState />
@@ -141,22 +144,22 @@ export function ApplicationsPage() {
         <EmptyState title="Uygulama bulunamadı" />
       ) : (
         <Paper withBorder radius="md">
-          <Table.ScrollContainer minWidth={900}>
+          <DataTableScroll minWidth={1120}>
             <Table striped highlightOnHover>
               <Table.Thead>
                 <Table.Tr>
-                  <Table.Th>Uygulama</Table.Th>
-                  <Table.Th>App Key</Table.Th>
+                  <Table.Th className={DATA_TABLE_PRIMARY_CELL_CLASS}>Uygulama</Table.Th>
+                  <Table.Th>Uygulama Anahtarı</Table.Th>
                   <Table.Th>Erişim Rolleri</Table.Th>
                   <Table.Th>Direkt Kullanıcı</Table.Th>
                   <Table.Th>Durum</Table.Th>
-                  <Table.Th>İşlemler</Table.Th>
+                  <Table.Th className={DATA_TABLE_ACTIONS_CELL_CLASS}>İşlemler</Table.Th>
                 </Table.Tr>
               </Table.Thead>
               <Table.Tbody>
                 {applications.map((application) => (
                   <Table.Tr key={application.id}>
-                    <Table.Td>
+                    <Table.Td className={DATA_TABLE_PRIMARY_CELL_CLASS}>
                       <Group wrap="nowrap" gap="sm">
                         <Avatar src={application.iconUrl} size="sm" radius="sm" color="blue">
                           {application.name.slice(0, 1).toUpperCase()}
@@ -165,7 +168,7 @@ export function ApplicationsPage() {
                           <Text size="sm" fw={500}>
                             {application.name}
                           </Text>
-                          <Text size="xs" c="dimmed" lineClamp={1}>
+                          <Text size="xs" c="dimmed">
                             {application.launchUrl}
                           </Text>
                         </div>
@@ -197,7 +200,7 @@ export function ApplicationsPage() {
                         {application.isActive ? "Aktif" : "Pasif"}
                       </Badge>
                     </Table.Td>
-                    <Table.Td>
+                    <Table.Td className={DATA_TABLE_ACTIONS_CELL_CLASS}>
                       <Group gap={4} wrap="nowrap">
                         <PermissionGuard permission="applications.update">
                           <Tooltip label="Düzenle">
@@ -219,7 +222,7 @@ export function ApplicationsPage() {
                             "applications.permissions.assign",
                           ]}
                         >
-                          <Tooltip label="Erişim ve scope yönetimi">
+                          <Tooltip label="Erişim ve kapsam yönetimi">
                             <ActionIcon
                               variant="subtle"
                               color="violet"
@@ -230,17 +233,15 @@ export function ApplicationsPage() {
                           </Tooltip>
                         </PermissionGuard>
                         <PermissionGuard permission="applications.delete">
-                          {application.isActive ? (
-                            <Tooltip label="Pasifleştir">
-                              <ActionIcon
-                                variant="subtle"
-                                color="red"
-                                onClick={() => setDeleteTarget(application)}
-                              >
-                                <IconTrash size={16} />
-                              </ActionIcon>
-                            </Tooltip>
-                          ) : null}
+                          <Tooltip label="Sil">
+                            <ActionIcon
+                              variant="subtle"
+                              color="red"
+                              onClick={() => setDeleteTarget(application)}
+                            >
+                              <IconTrash size={16} />
+                            </ActionIcon>
+                          </Tooltip>
                         </PermissionGuard>
                       </Group>
                     </Table.Td>
@@ -248,7 +249,7 @@ export function ApplicationsPage() {
                 ))}
               </Table.Tbody>
             </Table>
-          </Table.ScrollContainer>
+          </DataTableScroll>
         </Paper>
       )}
 
@@ -281,9 +282,9 @@ export function ApplicationsPage() {
 
       <ConfirmDialog
         opened={deleteTarget != null}
-        title="Uygulamayı pasifleştir"
-        message={`${deleteTarget?.name ?? ""} pasifleştirilecek ve kullanıcı dashboardlarından kaldırılacak. Devam edilsin mi?`}
-        confirmLabel="Pasifleştir"
+        title="Uygulamayı sil"
+        message={`${deleteTarget?.name ?? ""} kalıcı olarak silinecek. Devam edilsin mi?`}
+        confirmLabel="Sil"
         loading={deleteBusy}
         onConfirm={() => void handleDelete()}
         onCancel={() => setDeleteTarget(null)}

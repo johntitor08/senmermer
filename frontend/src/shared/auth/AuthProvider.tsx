@@ -15,6 +15,7 @@ import {
   setUnauthorizedHandler,
 } from "../api/client";
 import { AuthUser, LoginResponse } from "./auth.types";
+import { shouldClearSessionAfterRefreshError } from "./sessionErrors";
 import { SYSTEM_ROLE_PLATFORM_ADMIN } from "./permissions";
 
 /**
@@ -97,8 +98,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       );
       applyLoginResponse(result.data);
       return true;
-    } catch {
-      clearSession();
+    } catch (err) {
+      if (shouldClearSessionAfterRefreshError(err)) {
+        clearSession();
+      }
       return false;
     }
   }, [applyLoginResponse, clearSession]);

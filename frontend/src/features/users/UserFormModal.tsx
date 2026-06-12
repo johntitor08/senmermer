@@ -18,6 +18,10 @@ import { useAuth } from "../../shared/auth/AuthProvider";
 
 const USERNAME_REGEX = /^[a-zA-Z0-9._-]{3,60}$/;
 
+function sameStringSet(a: string[], b: string[]): boolean {
+  return JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
+}
+
 export function UserFormModal({
   opened,
   user,
@@ -116,6 +120,16 @@ export function UserFormModal({
     }
   };
 
+  const hasChanges =
+    !isEdit ||
+    (user != null &&
+      username !== user.username &&
+      user.username !== "admin") ||
+    displayName.trim() !== (user?.displayName ?? "") ||
+    (email.trim() || null) !== (user?.email ?? null) ||
+    departmentId !== (user?.departmentId ?? null) ||
+    !sameStringSet(roleCodes, user?.roles ?? []);
+
   return (
     <Modal
       opened={opened}
@@ -188,7 +202,7 @@ export function UserFormModal({
             <Button variant="default" onClick={onClose} disabled={submitting}>
               Vazgeç
             </Button>
-            <Button type="submit" loading={submitting}>
+            <Button type="submit" loading={submitting} disabled={isEdit && !hasChanges}>
               {isEdit ? "Güncelle" : "Oluştur"}
             </Button>
           </Group>

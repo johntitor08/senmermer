@@ -21,15 +21,19 @@ import { SYSTEM_ROLE_PLATFORM_ADMIN } from "../../shared/auth/permissions";
 
 const ROLE_CODE_REGEX = /^[A-Za-z][A-Za-z0-9_]*$/;
 
+function sameStringSet(a: string[], b: string[]): boolean {
+  return JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
+}
+
 const RESOURCE_LABELS: Record<string, string> = {
-  dashboard: "Dashboard",
+  dashboard: "Kontrol Paneli",
   users: "Kullanıcılar",
   departments: "Departmanlar",
   roles: "Roller",
   applications: "Uygulamalar",
   notifications: "Bildirimler",
-  sessions: "Sessionlar",
-  audit: "Audit",
+  sessions: "Oturumlar",
+  audit: "Denetim",
 };
 
 export function RoleFormModal({
@@ -123,6 +127,13 @@ export function RoleFormModal({
     }
   };
 
+  const hasChanges =
+    !isEdit ||
+    name.trim() !== (role?.name ?? "") ||
+    (description.trim() || null) !== (role?.description ?? null) ||
+    isActive !== (role?.isActive ?? true) ||
+    (!isProtected && !sameStringSet(selectedPermissions, role?.permissions ?? []));
+
   return (
     <Modal
       opened={opened}
@@ -174,7 +185,7 @@ export function RoleFormModal({
 
           {catalog && !isProtected ? (
             <>
-              <Divider label="Permissionlar" />
+              <Divider label="Yetkiler" />
               {catalog.groups.map((group) => (
                 <div key={group.resource}>
                   <Text size="sm" fw={600} mb={4}>
@@ -196,8 +207,8 @@ export function RoleFormModal({
                 </div>
               ))}
               <Text size="xs" c="dimmed">
-                Alias kodları (örn. users.manage) kaydedilirken otomatik olarak alt
-                permissionlara genişletilir.
+                Takma kodlar (örn. users.manage) kaydedilirken otomatik olarak alt
+                yetkilere genişletilir.
               </Text>
             </>
           ) : null}
@@ -206,7 +217,7 @@ export function RoleFormModal({
             <Button variant="default" onClick={onClose} disabled={submitting}>
               Vazgeç
             </Button>
-            <Button type="submit" loading={submitting}>
+            <Button type="submit" loading={submitting} disabled={isEdit && !hasChanges}>
               {isEdit ? "Güncelle" : "Oluştur"}
             </Button>
           </Group>

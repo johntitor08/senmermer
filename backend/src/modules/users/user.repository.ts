@@ -333,3 +333,33 @@ export async function setUserPassword(entry: {
       WHERE user_id = @userId
     `);
 }
+
+export async function deleteUser(userId: string): Promise<void> {
+  const pool = await getPool();
+  const transaction = new sql.Transaction(pool);
+  await transaction.begin();
+  try {
+    await transaction
+      .request()
+      .input("userId", sql.UniqueIdentifier, userId)
+      .query(`
+        UPDATE dbo.users SET updated_by_user_id = NULL WHERE updated_by_user_id = @userId;
+        UPDATE dbo.applications SET created_by = NULL WHERE created_by = @userId;
+        UPDATE dbo.applications SET updated_by = NULL WHERE updated_by = @userId;
+        UPDATE dbo.user_roles SET assigned_by = NULL WHERE assigned_by = @userId;
+        UPDATE dbo.application_role_access SET created_by = NULL WHERE created_by = @userId;
+        UPDATE dbo.application_user_access SET created_by = NULL WHERE created_by = @userId;
+        UPDATE dbo.application_permission_grants SET created_by = NULL WHERE created_by = @userId;
+        DELETE FROM dbo.application_permission_grants WHERE user_id = @userId;
+        UPDATE dbo.user_application_overrides SET created_by = NULL WHERE created_by = @userId;
+        UPDATE dbo.audit_logs SET actor_user_id = NULL WHERE actor_user_id = @userId;
+        UPDATE dbo.notifications SET recipient_user_id = NULL WHERE recipient_user_id = @userId;
+        UPDATE dbo.login_history SET user_id = NULL WHERE user_id = @userId;
+        DELETE FROM dbo.users WHERE user_id = @userId;
+      `);
+    await transaction.commit();
+  } catch (err) {
+    await transaction.rollback();
+    throw err;
+  }
+}

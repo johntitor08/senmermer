@@ -147,6 +147,53 @@ export async function createSession(entry: {
   return (result.recordset[0] as { session_id: string }).session_id;
 }
 
+export async function findReusableSession(
+  userId: string,
+  deviceId: string | null
+): Promise<DbSessionRow | null> {
+  if (!deviceId) return null;
+
+  const pool = await getPool();
+  const result = await pool
+    .request()
+    .input("userId", sql.UniqueIdentifier, userId)
+    .input("deviceId", sql.NVarChar(255), deviceId)
+    .query(`
+      SELECT TOP (1) *
+      FROM dbo.user_sessions
+      WHERE user_id = @userId
+        AND device_id = @deviceId
+        AND revoked_at IS NULL
+        AND expires_at > SYSUTCDATETIME()
+      ORDER BY last_seen_at DESC
+    `);
+  return (result.recordset[0] as DbSessionRow | undefined) ?? null;
+}
+
+export async function extendSession(entry: {
+  sessionId: string;
+  ipAddress: string | null;
+  userAgent: string | null;
+  expiresAt: Date;
+}): Promise<void> {
+  const pool = await getPool();
+  await pool
+    .request()
+    .input("sessionId", sql.UniqueIdentifier, entry.sessionId)
+    .input("ipAddress", sql.NVarChar(100), entry.ipAddress)
+    .input("userAgent", sql.NVarChar(1000), entry.userAgent)
+    .input("expiresAt", sql.DateTime2, entry.expiresAt)
+    .query(`
+      UPDATE dbo.user_sessions
+      SET ip_address = @ipAddress,
+          user_agent = @userAgent,
+          last_seen_at = SYSUTCDATETIME(),
+          expires_at = @expiresAt
+      WHERE session_id = @sessionId
+        AND revoked_at IS NULL
+    `);
+}
+
 export async function findSessionById(sessionId: string): Promise<DbSessionRow | null> {
   const pool = await getPool();
   const result = await pool
@@ -237,6 +284,18 @@ export async function revokeRefreshTokenFamily(
       UPDATE dbo.refresh_tokens
       SET revoked_at = SYSUTCDATETIME()
       WHERE family_id = @familyId AND revoked_at IS NULL
+    `);
+}
+
+export async function revokeRefreshTokensForSession(sessionId: string): Promise<void> {
+  const pool = await getPool();
+  await pool
+    .request()
+    .input("sessionId", sql.UniqueIdentifier, sessionId)
+    .query(`
+      UPDATE dbo.refresh_tokens
+      SET revoked_at = SYSUTCDATETIME()
+      WHERE session_id = @sessionId AND revoked_at IS NULL
     `);
 }
 

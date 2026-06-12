@@ -541,6 +541,31 @@ export async function updateApplication(entry: {
   );
 }
 
+export async function deleteApplication(id: string): Promise<void> {
+  const pool = await getPool();
+  const transaction = new sql.Transaction(pool);
+  await transaction.begin();
+  try {
+    await transaction
+      .request()
+      .input("id", sql.UniqueIdentifier, id)
+      .query(`
+        UPDATE dbo.users SET last_application_id = NULL WHERE last_application_id = @id;
+        DELETE FROM dbo.application_permission_grants WHERE application_id = @id;
+        DELETE FROM dbo.application_role_access WHERE application_id = @id;
+        DELETE FROM dbo.application_user_access WHERE application_id = @id;
+        DELETE FROM dbo.user_application_overrides WHERE application_id = @id;
+        DELETE FROM dbo.roles WHERE application_id = @id;
+        DELETE FROM dbo.permissions WHERE application_id = @id;
+        DELETE FROM dbo.applications WHERE application_id = @id;
+      `);
+    await transaction.commit();
+  } catch (err) {
+    await transaction.rollback();
+    throw err;
+  }
+}
+
 export async function setRoleAccess(
   applicationId: string,
   roleCodes: string[],

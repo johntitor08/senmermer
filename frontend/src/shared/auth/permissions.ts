@@ -18,6 +18,7 @@ export const PERMISSION_ALIASES: Record<string, string[]> = {
     "users.status.update",
     "users.roles.assign",
     "users.password.update",
+    "users.delete",
   ],
   "departments.manage": [
     "departments.read",
