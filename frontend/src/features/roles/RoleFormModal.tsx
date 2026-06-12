@@ -17,6 +17,7 @@ import { IconAlertCircle } from "@tabler/icons-react";
 import { api, ApiRequestError } from "../../shared/api/client";
 import { PermissionCatalogDto, RoleDto } from "../../shared/api/api.types";
 import { useAuth } from "../../shared/auth/AuthProvider";
+import { SYSTEM_ROLE_PLATFORM_ADMIN } from "../../shared/auth/permissions";
 
 const ROLE_CODE_REGEX = /^[A-Za-z][A-Za-z0-9_]*$/;
 
@@ -46,7 +47,7 @@ export function RoleFormModal({
 }) {
   const { hasPermission } = useAuth();
   const isEdit = role != null;
-  const isProtected = role?.code === "PlatformYoneticisi";
+  const isProtected = role?.code === SYSTEM_ROLE_PLATFORM_ADMIN;
 
   const [code, setCode] = useState("");
   const [name, setName] = useState("");

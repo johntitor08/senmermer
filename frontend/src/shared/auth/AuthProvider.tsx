@@ -15,6 +15,7 @@ import {
   setUnauthorizedHandler,
 } from "../api/client";
 import { AuthUser, LoginResponse } from "./auth.types";
+import { SYSTEM_ROLE_PLATFORM_ADMIN } from "./permissions";
 
 /**
  * /api/auth/me polling aralığı (ms). Kullanıcının rol/permission değişiklikleri
@@ -190,7 +191,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       isAuthenticated: user != null,
       isLoading,
-      isAdmin: user?.roles.includes("PlatformYoneticisi") ?? false,
+      isAdmin: user?.roles.includes(SYSTEM_ROLE_PLATFORM_ADMIN) ?? false,
       permissions,
       login,
       logout,

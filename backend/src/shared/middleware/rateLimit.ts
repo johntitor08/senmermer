@@ -19,10 +19,12 @@ export const apiRateLimiter = rateLimit({
 
 /**
  * Login gibi hassas endpointler için daha sıkı limit.
+ * Genel API limitinden asla gevşek olamaz (düşük RATE_LIMIT_MAX değerlerinde
+ * taban değer 10, genel limiti aşmayacak şekilde kırpılır).
  */
 export const authRateLimiter = rateLimit({
   windowMs: env.RATE_LIMIT_WINDOW_MS,
-  max: Math.max(10, Math.floor(env.RATE_LIMIT_MAX / 10)),
+  max: Math.min(env.RATE_LIMIT_MAX, Math.max(10, Math.floor(env.RATE_LIMIT_MAX / 10))),
   standardHeaders: true,
   legacyHeaders: false,
   message: {

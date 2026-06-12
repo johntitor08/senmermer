@@ -1,4 +1,11 @@
 /**
+ * Sistem rol kodu.
+ * Backend tarafında modules/rbac/permission.types.ts içindeki
+ * SYSTEM_ROLE_PLATFORM_ADMIN sabitiyle birebir aynı olmalıdır.
+ */
+export const SYSTEM_ROLE_PLATFORM_ADMIN = "PlatformYoneticisi";
+
+/**
  * Permission alias katalogu.
  * Backend tarafında modules/rbac/permission.aliases.ts içinde birebir aynı tanım bulunur.
  * Değişiklik yapılırsa iki taraf birlikte güncellenmelidir.

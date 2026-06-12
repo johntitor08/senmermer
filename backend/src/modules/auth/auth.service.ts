@@ -189,7 +189,7 @@ export async function refresh(
     if (existing.revoked_at) {
       // Token reuse: aile revoke edilir (token hırsızlığı varsayımı).
       await authRepository.revokeRefreshTokenFamily(existing.family_id, transaction);
-      await authRepository.revokeSession(existing.session_id, "refresh_token_reuse");
+      await authRepository.revokeSession(existing.session_id, "refresh_token_reuse", transaction);
       await transaction.commit();
       await auditService.record({
         actorUserId: null,

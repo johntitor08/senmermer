@@ -1,5 +1,7 @@
 import { getPool, sql } from "../../config/database";
+import { offsetOf } from "../../shared/utils/pagination";
 import { recordsetAt } from "../../shared/utils/recordsets";
+import { withTransaction } from "../../shared/utils/transactions";
 import { APP_SCOPES, AppScope } from "../rbac/permission.types";
 import {
   ApplicationAdminItem,
@@ -147,7 +149,7 @@ export async function listApplicationsAdmin(
   }
 
   const where = conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
-  request.input("offset", sql.Int, (filters.page - 1) * filters.pageSize);
+  request.input("offset", sql.Int, offsetOf(filters.page, filters.pageSize));
   request.input("pageSize", sql.Int, filters.pageSize);
 
   const result = await request.query(`
@@ -314,14 +316,6 @@ export async function listApplicationsForUser(
   }));
 }
 
-export async function userHasDashboardAccess(
-  userId: string,
-  applicationId: string
-): Promise<boolean> {
-  const apps = await listApplicationsForUser(userId);
-  return apps.some((a) => a.id === applicationId);
-}
-
 export async function appKeyExists(appKey: string, excludeId?: string): Promise<boolean> {
   const pool = await getPool();
   const request = pool.request().input("appKey", sql.NVarChar(100), appKey);
@@ -364,19 +358,25 @@ async function replaceRoleAccess(
     .query("DELETE FROM dbo.application_role_access WHERE application_id = @applicationId");
 
   const roleMap = await resolveRoleIds(transaction, roleCodes);
-  for (const code of roleCodes) {
-    const roleId = roleMap.get(code);
-    if (!roleId) continue;
-    await transaction
-      .request()
-      .input("applicationId", sql.UniqueIdentifier, applicationId)
-      .input("roleId", sql.UniqueIdentifier, roleId)
-      .input("createdBy", sql.UniqueIdentifier, actorUserId)
-      .query(`
-        INSERT INTO dbo.application_role_access (application_id, role_id, created_by, created_at)
-        VALUES (@applicationId, @roleId, @createdBy, SYSUTCDATETIME())
-      `);
-  }
+  const roleIds = roleCodes
+    .map((code) => roleMap.get(code))
+    .filter((id): id is string => id !== undefined);
+  if (roleIds.length === 0) return;
+
+  const insertRequest = transaction
+    .request()
+    .input("applicationId", sql.UniqueIdentifier, applicationId)
+    .input("createdBy", sql.UniqueIdentifier, actorUserId);
+  const values = roleIds
+    .map((roleId, i) => {
+      insertRequest.input(`role${i}`, sql.UniqueIdentifier, roleId);
+      return `(@applicationId, @role${i}, @createdBy, SYSUTCDATETIME())`;
+    })
+    .join(", ");
+  await insertRequest.query(`
+    INSERT INTO dbo.application_role_access (application_id, role_id, created_by, created_at)
+    VALUES ${values}
+  `);
 }
 
 async function replaceUserAccess(
@@ -390,17 +390,21 @@ async function replaceUserAccess(
     .input("applicationId", sql.UniqueIdentifier, applicationId)
     .query("DELETE FROM dbo.application_user_access WHERE application_id = @applicationId");
 
-  for (const userId of userIds) {
-    await transaction
-      .request()
-      .input("applicationId", sql.UniqueIdentifier, applicationId)
-      .input("userId", sql.UniqueIdentifier, userId)
-      .input("createdBy", sql.UniqueIdentifier, actorUserId)
-      .query(`
-        INSERT INTO dbo.application_user_access (application_id, user_id, created_by, created_at)
-        VALUES (@applicationId, @userId, @createdBy, SYSUTCDATETIME())
-      `);
-  }
+  if (userIds.length === 0) return;
+  const insertRequest = transaction
+    .request()
+    .input("applicationId", sql.UniqueIdentifier, applicationId)
+    .input("createdBy", sql.UniqueIdentifier, actorUserId);
+  const values = userIds
+    .map((userId, i) => {
+      insertRequest.input(`user${i}`, sql.UniqueIdentifier, userId);
+      return `(@applicationId, @user${i}, @createdBy, SYSUTCDATETIME())`;
+    })
+    .join(", ");
+  await insertRequest.query(`
+    INSERT INTO dbo.application_user_access (application_id, user_id, created_by, created_at)
+    VALUES ${values}
+  `);
 }
 
 async function replaceScopeGrants(
@@ -421,37 +425,37 @@ async function replaceScopeGrants(
   );
   const roleMap = await resolveRoleIds(transaction, allRoleCodes);
 
+  const rows: Array<{ scope: AppScope; roleId: string | null; userId: string | null }> = [];
   for (const scope of APP_SCOPES) {
     const assignment = permissions[scope];
     for (const code of Array.from(new Set(assignment.roleCodes))) {
       const roleId = roleMap.get(code);
       if (!roleId) continue;
-      await transaction
-        .request()
-        .input("applicationId", sql.UniqueIdentifier, applicationId)
-        .input("scope", sql.NVarChar(20), scope)
-        .input("roleId", sql.UniqueIdentifier, roleId)
-        .input("createdBy", sql.UniqueIdentifier, actorUserId)
-        .query(`
-          INSERT INTO dbo.application_permission_grants
-            (application_id, permission_scope, role_id, created_by, created_at)
-          VALUES (@applicationId, @scope, @roleId, @createdBy, SYSUTCDATETIME())
-        `);
+      rows.push({ scope, roleId, userId: null });
     }
     for (const userId of Array.from(new Set(assignment.userIds))) {
-      await transaction
-        .request()
-        .input("applicationId", sql.UniqueIdentifier, applicationId)
-        .input("scope", sql.NVarChar(20), scope)
-        .input("userId", sql.UniqueIdentifier, userId)
-        .input("createdBy", sql.UniqueIdentifier, actorUserId)
-        .query(`
-          INSERT INTO dbo.application_permission_grants
-            (application_id, permission_scope, user_id, created_by, created_at)
-          VALUES (@applicationId, @scope, @userId, @createdBy, SYSUTCDATETIME())
-        `);
+      rows.push({ scope, roleId: null, userId });
     }
   }
+  if (rows.length === 0) return;
+
+  const insertRequest = transaction
+    .request()
+    .input("applicationId", sql.UniqueIdentifier, applicationId)
+    .input("createdBy", sql.UniqueIdentifier, actorUserId);
+  const values = rows
+    .map((row, i) => {
+      insertRequest.input(`scope${i}`, sql.NVarChar(20), row.scope);
+      insertRequest.input(`roleId${i}`, sql.UniqueIdentifier, row.roleId);
+      insertRequest.input(`userId${i}`, sql.UniqueIdentifier, row.userId);
+      return `(@applicationId, @scope${i}, @roleId${i}, @userId${i}, @createdBy, SYSUTCDATETIME())`;
+    })
+    .join(", ");
+  await insertRequest.query(`
+    INSERT INTO dbo.application_permission_grants
+      (application_id, permission_scope, role_id, user_id, created_by, created_at)
+    VALUES ${values}
+  `);
 }
 
 export async function createApplication(entry: {
@@ -466,10 +470,7 @@ export async function createApplication(entry: {
   permissions: Record<AppScope, { roleCodes: string[]; userIds: string[] }> | null;
   actorUserId: string;
 }): Promise<string> {
-  const pool = await getPool();
-  const transaction = new sql.Transaction(pool);
-  await transaction.begin();
-  try {
+  return withTransaction(async (transaction) => {
     const insertResult = await transaction
       .request()
       .input("appKey", sql.NVarChar(100), entry.appKey)
@@ -494,12 +495,8 @@ export async function createApplication(entry: {
       await replaceScopeGrants(transaction, applicationId, entry.permissions, entry.actorUserId);
     }
 
-    await transaction.commit();
     return applicationId;
-  } catch (err) {
-    await transaction.rollback();
-    throw err;
-  }
+  });
 }
 
 export async function updateApplication(entry: {
@@ -549,16 +546,9 @@ export async function setRoleAccess(
   roleCodes: string[],
   actorUserId: string
 ): Promise<void> {
-  const pool = await getPool();
-  const transaction = new sql.Transaction(pool);
-  await transaction.begin();
-  try {
-    await replaceRoleAccess(transaction, applicationId, roleCodes, actorUserId);
-    await transaction.commit();
-  } catch (err) {
-    await transaction.rollback();
-    throw err;
-  }
+  await withTransaction((transaction) =>
+    replaceRoleAccess(transaction, applicationId, roleCodes, actorUserId)
+  );
 }
 
 export async function setUserAccess(
@@ -566,16 +556,9 @@ export async function setUserAccess(
   userIds: string[],
   actorUserId: string
 ): Promise<void> {
-  const pool = await getPool();
-  const transaction = new sql.Transaction(pool);
-  await transaction.begin();
-  try {
-    await replaceUserAccess(transaction, applicationId, userIds, actorUserId);
-    await transaction.commit();
-  } catch (err) {
-    await transaction.rollback();
-    throw err;
-  }
+  await withTransaction((transaction) =>
+    replaceUserAccess(transaction, applicationId, userIds, actorUserId)
+  );
 }
 
 export async function setScopeGrants(
@@ -583,16 +566,9 @@ export async function setScopeGrants(
   permissions: Record<AppScope, { roleCodes: string[]; userIds: string[] }>,
   actorUserId: string
 ): Promise<void> {
-  const pool = await getPool();
-  const transaction = new sql.Transaction(pool);
-  await transaction.begin();
-  try {
-    await replaceScopeGrants(transaction, applicationId, permissions, actorUserId);
-    await transaction.commit();
-  } catch (err) {
-    await transaction.rollback();
-    throw err;
-  }
+  await withTransaction((transaction) =>
+    replaceScopeGrants(transaction, applicationId, permissions, actorUserId)
+  );
 }
 
 export async function setOverrides(
@@ -600,10 +576,7 @@ export async function setOverrides(
   overrides: Array<{ userId: string; accessType: "allow" | "deny"; reason: string | null }>,
   actorUserId: string
 ): Promise<void> {
-  const pool = await getPool();
-  const transaction = new sql.Transaction(pool);
-  await transaction.begin();
-  try {
+  await withTransaction(async (transaction) => {
     await transaction
       .request()
       .input("applicationId", sql.UniqueIdentifier, applicationId)
@@ -611,26 +584,25 @@ export async function setOverrides(
         "DELETE FROM dbo.user_application_overrides WHERE application_id = @applicationId"
       );
 
-    for (const override of overrides) {
-      await transaction
-        .request()
-        .input("applicationId", sql.UniqueIdentifier, applicationId)
-        .input("userId", sql.UniqueIdentifier, override.userId)
-        .input("accessType", sql.NVarChar(20), override.accessType)
-        .input("reason", sql.NVarChar(1000), override.reason)
-        .input("createdBy", sql.UniqueIdentifier, actorUserId)
-        .query(`
-          INSERT INTO dbo.user_application_overrides
-            (user_id, application_id, access_type, reason, created_by, created_at)
-          VALUES (@userId, @applicationId, @accessType, @reason, @createdBy, SYSUTCDATETIME())
-        `);
-    }
-
-    await transaction.commit();
-  } catch (err) {
-    await transaction.rollback();
-    throw err;
-  }
+    if (overrides.length === 0) return;
+    const insertRequest = transaction
+      .request()
+      .input("applicationId", sql.UniqueIdentifier, applicationId)
+      .input("createdBy", sql.UniqueIdentifier, actorUserId);
+    const values = overrides
+      .map((override, i) => {
+        insertRequest.input(`userId${i}`, sql.UniqueIdentifier, override.userId);
+        insertRequest.input(`accessType${i}`, sql.NVarChar(20), override.accessType);
+        insertRequest.input(`reason${i}`, sql.NVarChar(1000), override.reason);
+        return `(@userId${i}, @applicationId, @accessType${i}, @reason${i}, @createdBy, SYSUTCDATETIME())`;
+      })
+      .join(", ");
+    await insertRequest.query(`
+      INSERT INTO dbo.user_application_overrides
+        (user_id, application_id, access_type, reason, created_by, created_at)
+      VALUES ${values}
+    `);
+  });
 }
 
 export async function recordLaunch(userId: string, applicationId: string): Promise<void> {
